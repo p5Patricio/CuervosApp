@@ -8,7 +8,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['logo-cuervos.png', 'logo-cuervos.svg', 'favicon.ico', 'robots.txt'],
+      includeAssets: ['logo-cuervos.png', 'logo-cuervos.svg'],
       manifest: {
         name: 'CuervosApp - Táctica & Sustituciones',
         short_name: 'CuervosApp',
@@ -21,16 +21,22 @@ export default defineConfig({
         scope: '/',
         icons: [
           {
+            src: '/logo-cuervos.svg',
+            sizes: 'any',
+            type: 'image/svg+xml',
+            purpose: 'any'
+          },
+          {
             src: '/logo-cuervos.png',
-            sizes: '192x192',
+            sizes: '640x640',
             type: 'image/png',
             purpose: 'any'
           },
           {
             src: '/logo-cuervos.png',
-            sizes: '512x512',
+            sizes: '640x640',
             type: 'image/png',
-            purpose: 'any maskable'
+            purpose: 'maskable'
           }
         ]
       },

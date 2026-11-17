@@ -18,9 +18,9 @@
 ## 📋 Descripción del Proyecto
 
 **CuervosApp** es una herramienta táctica y de sustituciones de alto rendimiento diseñada específicamente para el contexto competitivo del equipo de básquetbol **"Cuervos"**:
-- **Contexto de Plantilla**: Contamos con **1 único jugador alto** (*Ancla Central*, Mateo #15, 1.96m) y el resto del equipo somos de estatura promedio pero dotados de una velocidad descomunal.
+- **Contexto de Plantilla**: Contamos con **1 único jugador alto** (*Ancla Central*, Drigo #15, 1.96m) y un núcleo titular rápido y versátil (Pato #7, Diego #11, Martin #5 y Nico #23) dotado de una velocidad descomunal.
 - **Contexto de Cancha**: Disputamos la liga en **cancha techada al aire libre** de medidas reglamentarias (28m x 15m), con alta propensión a la fatiga en el último cuarto debido a la temperatura y el desgaste físico.
-- **Enfoque Visual**: Modo oscuro de **alto contraste** (Negro Obsidiana `#050505` / `#0A0A0C`, Naranja Básquetbol Reglamentario `#ED4B00`, Blanco Puro `#FFFFFF` y Rojo Intenso Rival `#EF4444`) formulado para máxima legibilidad bajo el sol y las luminarias de la cancha.
+- **Enfoque Visual**: Modo oscuro de **alto contraste** (Negro Obsidiana `#050505` / `#0A0A0C`, Naranja Básquetbol Reglamentario `#ED4B00`, Blanco Tiza `#F8FAFC` y Fichas Rivales Blanco Puro `#FFFFFF` con borde `#0F172A`) formulado para máxima legibilidad bajo el sol y las luminarias de la cancha.
 
 ---
 
@@ -30,7 +30,7 @@
 - **Media Cancha Reglamentaria FIBA en SVG**: Proporciones matemáticas exactas a escala (línea de fondo, media cancha, arco de 3 puntos de 6.75m, zona pintada/llave de 4.90m x 5.80m, semicírculo de tiro libre, semicírculo de no carga, bloques de rebote y aro a 1.575m de fondo).
 - **Fichas Arrastrables a 60fps con Pointer Events API**: Coordenadas normalizadas `0-100` con `touch-action: none` nativo para arrastre con los dedos en tablets y celulares sin tirones ni scroll del navegador.
   - **5 Fichas Cuervos**: Número dorsal, iniciales, rol y 5 puntos de faltas acumuladas en vivo.
-  - **5 Fichas Rivales (O1 a O5)**: Color rojo intenso. Doble toque táctil para asignar etiquetas de scouting instantáneas:
+  - **5 Fichas Rivales (O1 a O5)**: Alto contraste en blanco tiza (`#FFFFFF`) con borde oscuro (`#0F172A`). Doble toque táctil para asignar etiquetas de scouting instantáneas:
     - 🔥 `Tirador Letal` (Puntear encima, sin flotar)
     - ❄️ `Flotar (No tira)` (Dar 2 metros de distancia para descansar piernas y cerrar pintura)
     - 🛡️ `Poste Rival` (Box-out doble)
@@ -57,7 +57,7 @@
 - **CRUD de Jugadores**: Nombre, dorsal, estatura, atributos del 1 al 10 (`Velocidad`, `Resistencia Física`, `Defensa Interior/Rebote`, `Defensa Exterior/Robo`), estado de asistencia hoy (`Presente`/`Ausente`), faltas (0 a 5) y fatiga (0 a 100%).
 - **Motor "Plan B" y Regla Crítica del Poste Alto**:
   - Si cualquier jugador acumula 4 faltas o se cansa, calcula el **Mejor Reemplazo Disponible**.
-  - **Protocolo de Emergencia**: Si nuestro único jugador alto (`Ancla Central`, Mateo Torres) sale por faltas o está ausente, el motor detecta automáticamente al jugador promedio con mayor atributo de `Defensa Interior/Rebote` (Tomi Benítez #33 o Joaco Roldán #5) para ocupar el centro de la llave.
+  - **Protocolo de Emergencia**: Si nuestro único jugador alto (`Ancla Central`, Drigo #15) sale por faltas o está ausente, el motor detecta automáticamente al jugador con mayor atributo de `Defensa Interior/Rebote` (Tomi Benítez #33 o Martin #5) para ocupar el centro de la llave.
   - **1-Click Board Sync**: Botón para volcar automáticamente el Plan B a la pizarra y reacomodar el sistema defensivo a 1-3-1 o 3-2.
 
 ### 3. Base de Conocimiento & Bitácora (`KnowledgeBase`)
@@ -112,7 +112,8 @@ npm run preview
 | **Obsidiana Cancha** | `#0A0A0C` | Superficie de la cancha táctica y paneles |
 | **Naranja Básquetbol** | `#ED4B00` | Identidad oficial Cuervos, acento principal y anillo central |
 | **Blanco Puro** | `#FFFFFF` | Líneas reglamentarias FIBA y dorsales de alto contraste |
-| **Rojo Alerta** | `#EF4444` | Fichas oponentes O1-O5 y advertencias |
+| **Blanco Tiza Rival** | `#FFFFFF` / `#0F172A` | Fichas oponentes O1-O5 de alto contraste con borde oscuro |
+| **Rojo Alerta** | `#EF4444` | Advertencias críticas y alertas de faltas/fatiga |
 | **Ámbar Balón** | `#F59E0B` | Balón de básquetbol e indicadores tácticos |
 
 ---
