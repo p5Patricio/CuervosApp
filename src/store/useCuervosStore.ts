@@ -164,6 +164,51 @@ interface CuervosState {
   resetToSeedData: () => void;
 }
 
+const formatPlayerTokenLabel = (nombre: string): string =>
+  nombre.trim().split(' ')[0].slice(0, 4).toUpperCase();
+
+const applyPlayerToToken = (token: BoardToken, player: Player, role?: string): BoardToken => ({
+  ...token,
+  playerId: player.id,
+  number: player.dorsal,
+  label: formatPlayerTokenLabel(player.nombre),
+  fouls: player.faltasEnVivo,
+  ...(role !== undefined ? { role } : {}),
+});
+
+/**
+ * Updates token coordinates from a target layout while preserving active
+ * on-court substitutions, live fouls, and opponent scouting badges.
+ */
+const mergeTokenPositions = (currentTokens: BoardToken[], targetTokens: BoardToken[]): BoardToken[] => {
+  const currentById = new Map(currentTokens.map((t) => [t.id, t]));
+
+  return targetTokens.map((target) => {
+    const current = currentById.get(target.id);
+    if (!current) return { ...target };
+
+    if (target.type === 'cuervos') {
+      return {
+        ...target,
+        playerId: current.playerId,
+        number: current.number,
+        label: current.label,
+        fouls: current.fouls,
+        role: current.role ?? target.role,
+      };
+    }
+
+    if (target.type === 'opponent') {
+      return {
+        ...target,
+        badge: current.badge !== undefined ? current.badge : (target.badge ?? null),
+      };
+    }
+
+    return { ...target };
+  });
+};
+
 export const useCuervosStore = create<CuervosState>()(
   persist(
     (set, get) => ({
@@ -222,12 +267,12 @@ export const useCuervosStore = create<CuervosState>()(
         })),
 
       resetTokensToDefault: () =>
-        set({
-          tokens: DEFAULT_BOARD_TOKENS,
+        set((state) => ({
+          tokens: mergeTokenPositions(state.tokens, DEFAULT_BOARD_TOKENS),
           activeFormationId: null,
           currentStepIndex: 0,
           isWeakSideFloatActive: false,
-        }),
+        })),
 
       loadFormation: (id, stepIndex = 0) => {
         const { formations, tokens, players } = get();
@@ -347,10 +392,11 @@ export const useCuervosStore = create<CuervosState>()(
       },
 
       loadSequenceFrame: (sequenceId, frameIndex) => {
-        const seq = get().sequences.find((s) => s.id === sequenceId);
+        const { sequences, tokens } = get();
+        const seq = sequences.find((s) => s.id === sequenceId);
         if (!seq || !seq.frames[frameIndex]) return;
         set({
-          tokens: JSON.parse(JSON.stringify(seq.frames[frameIndex].tokens)),
+          tokens: mergeTokenPositions(tokens, seq.frames[frameIndex].tokens),
           activeSequenceId: sequenceId,
           activeSequenceFrameIndex: frameIndex,
         });
@@ -377,7 +423,25 @@ export const useCuervosStore = create<CuervosState>()(
           fatiga: 0,
           enBanca: !newPlayerData.esTitular,
         };
-        set((state) => ({ players: [...state.players, newPlayer] }));
+        set((state) => {
+          const nextPlayers = [...state.players, newPlayer];
+          if (!newPlayer.esTitular && newPlayer.enBanca) {
+            return { players: nextPlayers };
+          }
+
+          const validPlayerIds = new Set(state.players.map((p) => p.id));
+          const availableToken = state.tokens.find(
+            (t) => t.type === 'cuervos' && (!t.playerId || !validPlayerIds.has(t.playerId))
+          );
+          if (!availableToken) {
+            return { players: nextPlayers };
+          }
+
+          const nextTokens = state.tokens.map((t) =>
+            t.id === availableToken.id ? applyPlayerToToken(t, newPlayer) : t
+          );
+          return { players: nextPlayers, tokens: nextTokens };
+        });
       },
 
       updatePlayer: (id, updates) =>
@@ -385,15 +449,7 @@ export const useCuervosStore = create<CuervosState>()(
           const updatedPlayers = state.players.map((p) => (p.id === id ? { ...p, ...updates } : p));
           const target = updatedPlayers.find((p) => p.id === id);
           const updatedTokens = state.tokens.map((t) =>
-            t.playerId === id && target
-              ? {
-                  ...t,
-                  number: target.dorsal,
-                  label: target.nombre.split(' ')[0].slice(0, 4).toUpperCase(),
-                  role: target.rolPrimario,
-                  fouls: target.faltasEnVivo,
-                }
-              : t
+            t.playerId === id && target ? applyPlayerToToken(t, target, target.rolPrimario) : t
           );
           return { players: updatedPlayers, tokens: updatedTokens };
         }),
@@ -408,15 +464,23 @@ export const useCuervosStore = create<CuervosState>()(
 
       toggleAttendance: (id) =>
         set((state) => ({
-          players: state.players.map((p) =>
-            p.id === id
-              ? {
-                  ...p,
-                  asistencia: p.asistencia === 'presente' ? 'ausente' : 'presente',
-                  enBanca: p.asistencia === 'presente' ? true : p.enBanca,
-                }
-              : p
-          ),
+          players: state.players.map((p) => {
+            if (p.id !== id) return p;
+            const nextAttendance = p.asistencia === 'presente' ? 'ausente' : 'presente';
+            if (nextAttendance === 'ausente') {
+              return {
+                ...p,
+                asistencia: 'ausente',
+                esTitular: false,
+                enBanca: true,
+              };
+            }
+            return {
+              ...p,
+              asistencia: 'presente',
+              enBanca: !p.esTitular,
+            };
+          }),
         })),
 
       incrementFouls: (id) =>
@@ -551,18 +615,9 @@ export const useCuervosStore = create<CuervosState>()(
 
         const prevPlayerId = courtToken.playerId;
 
-        const updatedTokens = tokens.map((t) => {
-          if (t.id === courtTokenId) {
-            return {
-              ...t,
-              playerId: benchPlayer.id,
-              number: benchPlayer.dorsal,
-              label: benchPlayer.nombre.split(' ')[0].slice(0, 4).toUpperCase(),
-              fouls: benchPlayer.faltasEnVivo,
-            };
-          }
-          return t;
-        });
+        const updatedTokens = tokens.map((t) =>
+          t.id === courtTokenId ? applyPlayerToToken(t, benchPlayer) : t
+        );
 
         const updatedPlayers = players.map((p) => {
           if (p.id === benchPlayerId) return { ...p, enBanca: false, esTitular: true };
@@ -590,15 +645,8 @@ export const useCuervosStore = create<CuervosState>()(
 
         // Replace player on board token
         const newTokens = tokens.map((token) => {
-          if (token.playerId === affected.id || (token.type === 'cuervos' && token.number === affected.dorsal)) {
-            return {
-              ...token,
-              playerId: sub.id,
-              number: sub.dorsal,
-              label: sub.nombre.split(' ')[0].slice(0, 4).toUpperCase(),
-              role: recommendation.puestoCubierto,
-              fouls: sub.faltasEnVivo,
-            };
+          if (token.playerId === affected.id || (token.type === 'cuervos' && !token.playerId && token.number === affected.dorsal)) {
+            return applyPlayerToToken(token, sub, recommendation.puestoCubierto);
           }
           return token;
         });
@@ -694,17 +742,22 @@ export const useCuervosStore = create<CuervosState>()(
       importDatabaseJson: (jsonString) => {
         try {
           const parsed = JSON.parse(jsonString);
-          if (!parsed.data) return false;
-          const { players, tokens, drawings, sequences, tacticalCards, matchLogs, scoutingCards } = parsed.data;
+          if (!parsed || typeof parsed !== 'object' || !parsed.data || typeof parsed.data !== 'object') {
+            return false;
+          }
+          const d = parsed.data;
+          if (!Array.isArray(d.players) || !Array.isArray(d.tokens)) {
+            return false;
+          }
 
           set({
-            players: players || get().players,
-            tokens: tokens || get().tokens,
-            drawings: drawings || [],
-            sequences: sequences || get().sequences,
-            tacticalCards: tacticalCards || get().tacticalCards,
-            matchLogs: matchLogs || get().matchLogs,
-            scoutingCards: scoutingCards || get().scoutingCards,
+            players: d.players,
+            tokens: d.tokens,
+            drawings: Array.isArray(d.drawings) ? d.drawings : [],
+            sequences: Array.isArray(d.sequences) ? d.sequences : get().sequences,
+            tacticalCards: Array.isArray(d.tacticalCards) ? d.tacticalCards : get().tacticalCards,
+            matchLogs: Array.isArray(d.matchLogs) ? d.matchLogs : get().matchLogs,
+            scoutingCards: Array.isArray(d.scoutingCards) ? d.scoutingCards : get().scoutingCards,
           });
           return true;
         } catch (e) {
@@ -735,6 +788,20 @@ export const useCuervosStore = create<CuervosState>()(
     {
       name: 'cuervos-app-storage',
       version: 2,
+      partialize: (state) => ({
+        players: state.players,
+        tokens: state.tokens,
+        drawings: state.drawings,
+        activeFormationId: state.activeFormationId,
+        currentStepIndex: state.currentStepIndex,
+        sequences: state.sequences,
+        activeSequenceId: state.activeSequenceId,
+        activeSequenceFrameIndex: state.activeSequenceFrameIndex,
+        simulationSpeed: state.simulationSpeed,
+        tacticalCards: state.tacticalCards,
+        matchLogs: state.matchLogs,
+        scoutingCards: state.scoutingCards,
+      }),
       migrate: (persistedState: any, version: number) => {
         if (!persistedState) return persistedState;
         if (version < 2) {
