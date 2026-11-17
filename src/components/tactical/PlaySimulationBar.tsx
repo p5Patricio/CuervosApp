@@ -8,6 +8,7 @@ import {
   Zap,
   Shield,
   Plus,
+  Save,
   Trash2,
   X,
 } from 'lucide-react';
@@ -25,6 +26,8 @@ interface PlaySimulationBarProps {
   onSetSpeed: (speed: number) => void;
   onCreateSequence?: (name: string, tipo: 'defensiva' | 'ofensiva') => void;
   onAddStep?: (stepName?: string) => void;
+  onUpdateStep?: () => void;
+  onDeleteStep?: () => void;
   onDeleteSequence?: (id: string) => void;
 }
 
@@ -41,6 +44,8 @@ export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
   onSetSpeed,
   onCreateSequence,
   onAddStep,
+  onUpdateStep,
+  onDeleteStep,
   onDeleteSequence,
 }) => {
   const [showTacticalInfo, setShowTacticalInfo] = useState(false);
@@ -79,8 +84,15 @@ export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
     onSelectFrame(currentSequence.id, idx);
   };
 
+  const isCustomSequence =
+    !currentSequence.id.startsWith('play-') && currentSequence.id !== 'seq-default-1';
+
   const canAddStep = Boolean(
     onAddStep && !isPlaying && !currentSequence.id.startsWith('play-')
+  );
+  const canUpdateStep = Boolean(onUpdateStep && !isPlaying && isCustomSequence);
+  const canDeleteStep = Boolean(
+    onDeleteStep && !isPlaying && isCustomSequence && currentSequence.frames.length > 1
   );
 
   return (
@@ -158,6 +170,30 @@ export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
               >
                 <Plus className="w-3.5 h-3.5" strokeWidth={2.25} />
                 <span>Paso</span>
+              </button>
+            )}
+            {canUpdateStep && (
+              <button
+                type="button"
+                onClick={onUpdateStep}
+                className="h-9 px-3 rounded-lg text-xs font-semibold shrink-0 border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10 hover:text-white inline-flex items-center gap-1.5 transition-colors"
+                title="Guardar posiciones actuales en el paso activo"
+                aria-label="Guardar paso"
+              >
+                <Save className="w-3.5 h-3.5" strokeWidth={2} />
+                <span>Guardar paso</span>
+              </button>
+            )}
+            {canDeleteStep && (
+              <button
+                type="button"
+                onClick={onDeleteStep}
+                className="h-9 px-3 rounded-lg text-xs font-semibold shrink-0 border border-white/15 bg-white/5 text-slate-300 hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-400 inline-flex items-center gap-1.5 transition-colors"
+                title="Borrar el paso actual de la jugada"
+                aria-label="Borrar paso"
+              >
+                <Trash2 className="w-3.5 h-3.5" strokeWidth={2} />
+                <span>Borrar paso</span>
               </button>
             )}
           </div>
@@ -309,6 +345,30 @@ export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
             >
               <Plus className="w-3 h-3" strokeWidth={2.5} />
               <span>Paso</span>
+            </button>
+          )}
+          {canUpdateStep && (
+            <button
+              type="button"
+              onClick={onUpdateStep}
+              className="h-7 px-2 shrink-0 rounded-lg border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10 hover:text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
+              title="Guardar posiciones actuales en el paso activo"
+              aria-label="Guardar paso"
+            >
+              <Save className="w-3 h-3" strokeWidth={2.25} />
+              <span className="hidden sm:inline">Guardar paso</span>
+            </button>
+          )}
+          {canDeleteStep && (
+            <button
+              type="button"
+              onClick={onDeleteStep}
+              className="h-7 px-2 shrink-0 rounded-lg border border-white/15 bg-white/5 text-slate-300 hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-400 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
+              title="Borrar el paso actual de la jugada"
+              aria-label="Borrar paso"
+            >
+              <Trash2 className="w-3 h-3" strokeWidth={2.25} />
+              <span className="hidden sm:inline">Borrar paso</span>
             </button>
           )}
         </div>

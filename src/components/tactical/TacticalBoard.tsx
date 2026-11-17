@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect, useCallback } from 'react';
+import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import { useCuervosStore } from '../../store/useCuervosStore';
 import { FibaCourtSvg } from './FibaCourtSvg';
 import { BoardTokenItem } from './BoardTokenItem';
@@ -78,11 +78,32 @@ export const TacticalBoard: React.FC = () => {
   const [activeBottomPanel, setActiveBottomPanel] = useState<'simulacion' | 'defensas' | 'none'>('simulacion');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const selectedHudToken = selectedHudTokenId
-    ? tokens.find((t) => t.id === selectedHudTokenId) || null
-    : null;
+  const rawDisplayedTokens = isPlayingSequence && simTokens ? simTokens : tokens;
+
+  const displayedTokens = useMemo(() => {
+    const playersById = new Map(players.map((p) => [p.id, p]));
+    return rawDisplayedTokens.map((token) => {
+      if (token.type !== 'cuervos' || !token.playerId) return token;
+      const player = playersById.get(token.playerId);
+      if (!player) return token;
+      return {
+        ...token,
+        number: player.dorsal,
+        label: player.nombre.trim().split(' ')[0].slice(0, 4).toUpperCase(),
+        fouls: player.faltasEnVivo,
+      };
+    });
+  }, [rawDisplayedTokens, players]);
+
+  const selectedHudToken = useMemo(
+    () =>
+      selectedHudTokenId
+        ? displayedTokens.find((t) => t.id === selectedHudTokenId) || null
+        : null,
+    [selectedHudTokenId, displayedTokens]
+  );
   const badgeModalToken = badgeModalTokenId
-    ? tokens.find((t) => t.id === badgeModalTokenId) || null
+    ? displayedTokens.find((t) => t.id === badgeModalTokenId) || null
     : null;
 
   const showToast = useCallback((message: string) => {
@@ -280,6 +301,32 @@ export const TacticalBoard: React.FC = () => {
     [sequences, activeSequenceId, setIsPlayingSequence, addCurrentFrameToSequence, loadSequenceFrame]
   );
 
+  const handleUpdateStep = useCallback(() => {
+    const currentSeq = sequences.find((s) => s.id === activeSequenceId) || sequences[0];
+    if (!currentSeq) return;
+    setIsPlayingSequence(false);
+    const updateCurrentSequenceFrame = (
+      useCuervosStore.getState() as {
+        updateCurrentSequenceFrame?: (sequenceId: string, frameIndex: number) => void;
+      }
+    ).updateCurrentSequenceFrame;
+    updateCurrentSequenceFrame?.(currentSeq.id, activeSequenceFrameIndex);
+    showToast('Posiciones guardadas en el paso actual');
+  }, [sequences, activeSequenceId, activeSequenceFrameIndex, setIsPlayingSequence, showToast]);
+
+  const handleDeleteStep = useCallback(() => {
+    const currentSeq = sequences.find((s) => s.id === activeSequenceId) || sequences[0];
+    if (!currentSeq || currentSeq.frames.length <= 1) return;
+    setIsPlayingSequence(false);
+    const deleteSequenceFrame = (
+      useCuervosStore.getState() as {
+        deleteSequenceFrame?: (sequenceId: string, frameIndex: number) => void;
+      }
+    ).deleteSequenceFrame;
+    deleteSequenceFrame?.(currentSeq.id, activeSequenceFrameIndex);
+    showToast('Paso eliminado de la jugada');
+  }, [sequences, activeSequenceId, activeSequenceFrameIndex, setIsPlayingSequence, showToast]);
+
   // Keyboard shortcut: Space toggles play/pause simulation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -399,7 +446,6 @@ export const TacticalBoard: React.FC = () => {
     { name: 'Rojo Alerta', hex: '#EF4444' },
   ];
 
-  const displayedTokens = isPlayingSequence && simTokens ? simTokens : tokens;
   const ball = displayedTokens.find((t) => t.type === 'ball');
   const isWeakSideFloating = (token: BoardToken) => {
     if (!isWeakSideFloatActive || token.type !== 'cuervos') return false;
@@ -464,15 +510,18 @@ export const TacticalBoard: React.FC = () => {
                   />
                 </button>
               ))}
-              <button
-                onClick={undoLastDrawing}
-                disabled={drawings.length === 0}
-                className="ctl-icon"
-                title="Deshacer último trazo"
-                aria-label="Deshacer último trazo"
-              >
-                <Undo2 className="w-[18px] h-[18px]" strokeWidth={1.75} />
-              </button>
+              {drawings.length > 0 && (
+                <button
+                  type="button"
+                  onClick={undoLastDrawing}
+                  className="h-10 min-w-[40px] px-2 sm:px-2.5 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/5 transition-colors"
+                  title="Deshacer último trazo"
+                  aria-label="Deshacer último trazo"
+                >
+                  <Undo2 className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} />
+                  <span className="hidden sm:inline">Deshacer</span>
+                </button>
+              )}
               <button
                 onClick={clearDrawings}
                 disabled={drawings.length === 0}
@@ -630,6 +679,8 @@ export const TacticalBoard: React.FC = () => {
               onSetSpeed={setSimulationSpeed}
               onCreateSequence={createSequence}
               onAddStep={handleAddStep}
+              onUpdateStep={handleUpdateStep}
+              onDeleteStep={handleDeleteStep}
               onDeleteSequence={(id) => {
                 setIsPlayingSequence(false);
                 deleteSequence(id);
@@ -658,7 +709,7 @@ export const TacticalBoard: React.FC = () => {
       <QuickTokenHud
         token={selectedHudToken}
         players={players}
-        tokens={tokens}
+        tokens={displayedTokens}
         onClose={() => setSelectedHudTokenId(null)}
         onIncrementFouls={incrementFouls}
         onDecrementFouls={decrementFouls}
