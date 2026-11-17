@@ -18,6 +18,7 @@ import {
   Minimize2,
   Shield,
   PlayCircle,
+  Info,
 } from 'lucide-react';
 
 export const TacticalBoard: React.FC = () => {
@@ -37,7 +38,6 @@ export const TacticalBoard: React.FC = () => {
     isPlayingSequence,
     simulationSpeed,
     isFullScreen,
-    setTokens,
     updateTokenPosition,
     updateOpponentBadge,
     setDrawingMode,
@@ -49,6 +49,7 @@ export const TacticalBoard: React.FC = () => {
     loadFormation,
     setFormationStep,
     createSequence,
+    addCurrentFrameToSequence,
     loadSequenceFrame,
     deleteSequence,
     setIsPlayingSequence,
@@ -68,11 +69,32 @@ export const TacticalBoard: React.FC = () => {
   const rafIdRef = useRef<number | null>(null);
   const pendingCoordsRef = useRef<{ id: string; x: number; y: number } | null>(null);
   const simRafIdRef = useRef<number | null>(null);
+  const toastTimeoutRef = useRef<number | null>(null);
 
   const [draggingTokenId, setDraggingTokenId] = useState<string | null>(null);
-  const [badgeModalToken, setBadgeModalToken] = useState<BoardToken | null>(null);
-  const [selectedHudToken, setSelectedHudToken] = useState<BoardToken | null>(null);
+  const [simTokens, setSimTokens] = useState<BoardToken[] | null>(null);
+  const [badgeModalTokenId, setBadgeModalTokenId] = useState<string | null>(null);
+  const [selectedHudTokenId, setSelectedHudTokenId] = useState<string | null>(null);
   const [activeBottomPanel, setActiveBottomPanel] = useState<'simulacion' | 'defensas' | 'none'>('simulacion');
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const selectedHudToken = selectedHudTokenId
+    ? tokens.find((t) => t.id === selectedHudTokenId) || null
+    : null;
+  const badgeModalToken = badgeModalTokenId
+    ? tokens.find((t) => t.id === badgeModalTokenId) || null
+    : null;
+
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+    if (toastTimeoutRef.current !== null) {
+      window.clearTimeout(toastTimeoutRef.current);
+    }
+    toastTimeoutRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+      toastTimeoutRef.current = null;
+    }, 3500);
+  }, []);
 
   // Dragging logic via high-performance Pointer Events Pipeline
   const handleDragStart = (id: string, clientX: number, clientY: number, pointerId: number) => {
@@ -210,20 +232,65 @@ export const TacticalBoard: React.FC = () => {
         cancelAnimationFrame(simRafIdRef.current);
         simRafIdRef.current = null;
       }
+      if (toastTimeoutRef.current !== null) {
+        window.clearTimeout(toastTimeoutRef.current);
+        toastTimeoutRef.current = null;
+      }
     };
   }, []);
+
+  // Sync store fullscreen state when exiting native fullscreen via Escape or browser Back
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      const isNativeFs = Boolean(document.fullscreenElement);
+      if (useCuervosStore.getState().isFullScreen !== isNativeFs) {
+        useCuervosStore.setState({ isFullScreen: isNativeFs });
+      }
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
+  const handleTogglePlay = useCallback(
+    (nextPlaying: boolean) => {
+      if (nextPlaying) {
+        const currentSequence =
+          sequences.find((s) => s.id === activeSequenceId) || sequences[0];
+        if (!currentSequence || currentSequence.frames.length <= 1) {
+          showToast('Mueve las fichas y pulsa "+ Paso" para grabar el movimiento');
+          setIsPlayingSequence(false);
+          return;
+        }
+      }
+      setIsPlayingSequence(nextPlaying);
+    },
+    [sequences, activeSequenceId, showToast, setIsPlayingSequence]
+  );
+
+  const handleAddStep = useCallback(
+    (stepName?: string) => {
+      const currentSeq = sequences.find((s) => s.id === activeSequenceId) || sequences[0];
+      if (!currentSeq) return;
+      const nextIndex = currentSeq.frames.length;
+      const label = stepName || `Paso ${nextIndex + 1}`;
+      setIsPlayingSequence(false);
+      addCurrentFrameToSequence(currentSeq.id, label);
+      loadSequenceFrame(currentSeq.id, nextIndex);
+    },
+    [sequences, activeSequenceId, setIsPlayingSequence, addCurrentFrameToSequence, loadSequenceFrame]
+  );
 
   // Keyboard shortcut: Space toggles play/pause simulation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Space' && (e.target as HTMLElement)?.tagName !== 'INPUT') {
         e.preventDefault();
-        setIsPlayingSequence(!isPlayingSequence);
+        handleTogglePlay(!isPlayingSequence);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isPlayingSequence, setIsPlayingSequence]);
+  }, [isPlayingSequence, handleTogglePlay]);
 
   // High-Precision 60fps Play Simulation Engine (requestAnimationFrame Interpolation)
   useEffect(() => {
@@ -232,17 +299,23 @@ export const TacticalBoard: React.FC = () => {
         cancelAnimationFrame(simRafIdRef.current);
         simRafIdRef.current = null;
       }
+      setSimTokens(null);
       return;
     }
 
     const currentSequence =
       sequences.find((s) => s.id === activeSequenceId) || sequences[0];
     if (!currentSequence || currentSequence.frames.length <= 1) {
+      showToast('Mueve las fichas y pulsa "+ Paso" para grabar el movimiento');
+      setSimTokens(null);
       setIsPlayingSequence(false);
       return;
     }
 
-    let currentFrameIdx = activeSequenceFrameIndex;
+    let currentFrameIdx =
+      activeSequenceFrameIndex < currentSequence.frames.length
+        ? activeSequenceFrameIndex
+        : 0;
     let nextFrameIdx = (currentFrameIdx + 1) % currentSequence.frames.length;
     let startTokens = currentSequence.frames[currentFrameIdx].tokens;
     let endTokens = currentSequence.frames[nextFrameIdx].tokens;
@@ -258,7 +331,7 @@ export const TacticalBoard: React.FC = () => {
       const ease =
         t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
-      // Calculate interpolated positions for all 11 tokens
+      // Calculate interpolated positions for all 11 tokens without writing to store/localStorage
       const nextTokens = startTokens.map((start) => {
         const target = endTokens.find((item) => item.id === start.id);
         if (!target) return start;
@@ -269,10 +342,9 @@ export const TacticalBoard: React.FC = () => {
         };
       });
 
-      setTokens(nextTokens);
-
       if (t >= 1) {
-        // Step finished! Advance frame
+        // Step finished! Clear transient frames and commit step to store
+        setSimTokens(null);
         currentFrameIdx = nextFrameIdx;
         loadSequenceFrame(currentSequence.id, currentFrameIdx);
         nextFrameIdx = (currentFrameIdx + 1) % currentSequence.frames.length;
@@ -281,6 +353,8 @@ export const TacticalBoard: React.FC = () => {
         baseDuration = currentSequence.frames[currentFrameIdx].duracionMs || 1800;
         duration = baseDuration / simulationSpeed;
         stepStartTime = performance.now();
+      } else {
+        setSimTokens(nextTokens);
       }
 
       simRafIdRef.current = requestAnimationFrame(animateLoop);
@@ -293,23 +367,27 @@ export const TacticalBoard: React.FC = () => {
         cancelAnimationFrame(simRafIdRef.current);
         simRafIdRef.current = null;
       }
+      setSimTokens(null);
     };
   }, [
     isPlayingSequence,
     activeSequenceId,
     simulationSpeed,
     sequences,
-    setTokens,
     loadSequenceFrame,
     setIsPlayingSequence,
+    showToast,
   ]);
 
   // Request native fullscreen API when toggle is triggered
   const handleToggleFullscreen = () => {
+    const nextFullScreen = !isFullScreen;
     toggleFullScreen();
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
-    } else {
+    if (nextFullScreen) {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      }
+    } else if (document.fullscreenElement) {
       document.exitFullscreen?.().catch(() => {});
     }
   };
@@ -321,7 +399,8 @@ export const TacticalBoard: React.FC = () => {
     { name: 'Rojo Alerta', hex: '#EF4444' },
   ];
 
-  const ball = tokens.find((t) => t.type === 'ball');
+  const displayedTokens = isPlayingSequence && simTokens ? simTokens : tokens;
+  const ball = displayedTokens.find((t) => t.type === 'ball');
   const isWeakSideFloating = (token: BoardToken) => {
     if (!isWeakSideFloatActive || token.type !== 'cuervos') return false;
     if (!ball) return token.id === 'c-4';
@@ -477,7 +556,7 @@ export const TacticalBoard: React.FC = () => {
           />
 
           {/* Interactive Tokens (5 Cuervos, 5 Opponents, 1 Basketball) */}
-          {tokens.map((token) => (
+          {displayedTokens.map((token) => (
             <BoardTokenItem
               key={token.id}
               token={token}
@@ -486,12 +565,11 @@ export const TacticalBoard: React.FC = () => {
               isSimulating={isPlayingSequence}
               onDragStart={handleDragStart}
               onTapToken={(id) => {
-                const found = tokens.find((t) => t.id === id);
-                if (found) setSelectedHudToken(found);
+                setSelectedHudTokenId(id);
               }}
               onDoubleTapOpponent={(oppId) => {
-                const found = tokens.find((t) => t.id === oppId);
-                if (found) setBadgeModalToken(found);
+                setSelectedHudTokenId(null);
+                setBadgeModalTokenId(oppId);
               }}
               isFloating={isWeakSideFloating(token)}
             />
@@ -503,6 +581,20 @@ export const TacticalBoard: React.FC = () => {
               <div className="h-6 px-2 rounded-md glass text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-300 flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-cuervos-orange" />
                 <span>{isPlayingSequence ? `Simulando ${simulationSpeed}x` : 'Modo dibujo'}</span>
+              </div>
+            </div>
+          )}
+
+          {/* Toast feedback */}
+          {toastMessage && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="absolute top-3 left-1/2 -translate-x-1/2 z-50 max-w-[92%] pointer-events-none"
+            >
+              <div className="glass border-cuervos-orange/40 rounded-xl px-3 py-2 shadow-float flex items-center gap-2 text-xs font-medium text-cuervos-chalk">
+                <Info className="w-4 h-4 text-cuervos-orange shrink-0" strokeWidth={2} />
+                <span>{toastMessage}</span>
               </div>
             </div>
           )}
@@ -527,7 +619,7 @@ export const TacticalBoard: React.FC = () => {
                 setIsPlayingSequence(false);
                 loadSequenceFrame(sequenceId, frameIndex);
               }}
-              onTogglePlay={setIsPlayingSequence}
+              onTogglePlay={handleTogglePlay}
               onReset={() => {
                 setIsPlayingSequence(false);
                 const currentSeq = sequences.find((s) => s.id === activeSequenceId) || sequences[0];
@@ -537,7 +629,15 @@ export const TacticalBoard: React.FC = () => {
               }}
               onSetSpeed={setSimulationSpeed}
               onCreateSequence={createSequence}
-              onDeleteSequence={deleteSequence}
+              onAddStep={handleAddStep}
+              onDeleteSequence={(id) => {
+                setIsPlayingSequence(false);
+                deleteSequence(id);
+                const fallback = sequences.find((s) => s.id !== id);
+                if (fallback) {
+                  loadSequenceFrame(fallback.id, 0);
+                }
+              }}
             />
           )}
 
@@ -559,7 +659,7 @@ export const TacticalBoard: React.FC = () => {
         token={selectedHudToken}
         players={players}
         tokens={tokens}
-        onClose={() => setSelectedHudToken(null)}
+        onClose={() => setSelectedHudTokenId(null)}
         onIncrementFouls={incrementFouls}
         onDecrementFouls={decrementFouls}
         onSetFatigue={setFatigue}
@@ -571,7 +671,7 @@ export const TacticalBoard: React.FC = () => {
       <OpponentBadgeModal
         token={badgeModalToken}
         isOpen={!!badgeModalToken}
-        onClose={() => setBadgeModalToken(null)}
+        onClose={() => setBadgeModalTokenId(null)}
         onSelectBadge={(badge) => {
           if (badgeModalToken) {
             updateOpponentBadge(badgeModalToken.id, badge);

@@ -24,6 +24,7 @@ interface PlaySimulationBarProps {
   onReset: () => void;
   onSetSpeed: (speed: number) => void;
   onCreateSequence?: (name: string, tipo: 'defensiva' | 'ofensiva') => void;
+  onAddStep?: (stepName?: string) => void;
   onDeleteSequence?: (id: string) => void;
 }
 
@@ -39,6 +40,7 @@ export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
   onReset,
   onSetSpeed,
   onCreateSequence,
+  onAddStep,
   onDeleteSequence,
 }) => {
   const [showTacticalInfo, setShowTacticalInfo] = useState(false);
@@ -76,6 +78,10 @@ export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
     onTogglePlay(false);
     onSelectFrame(currentSequence.id, idx);
   };
+
+  const canAddStep = Boolean(
+    onAddStep && !isPlaying && !currentSequence.id.startsWith('play-')
+  );
 
   return (
     <div className="relative select-none">
@@ -142,6 +148,18 @@ export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
                 </button>
               );
             })}
+            {canAddStep && (
+              <button
+                type="button"
+                onClick={() => onAddStep?.(`Paso ${currentSequence.frames.length + 1}`)}
+                className="h-9 px-3 rounded-lg text-xs font-semibold shrink-0 border border-dashed border-cuervos-orange/60 text-cuervos-orange hover:bg-cuervos-orange/10 inline-flex items-center gap-1 transition-colors"
+                title="Guardar posición actual como nuevo paso"
+                aria-label="Agregar paso"
+              >
+                <Plus className="w-3.5 h-3.5" strokeWidth={2.25} />
+                <span>Paso</span>
+              </button>
+            )}
           </div>
 
           {/* Speed + management actions */}
@@ -175,7 +193,10 @@ export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
                   <Plus className="w-[18px] h-[18px]" strokeWidth={1.75} />
                 </button>
               )}
-              {onDeleteSequence && sequences.length > 5 && !currentSequence.id.startsWith('play-') && (
+              {onDeleteSequence &&
+                sequences.length > 1 &&
+                !currentSequence.id.startsWith('play-') &&
+                currentSequence.id !== 'seq-default-1' && (
                 <button
                   onClick={() => onDeleteSequence(currentSequence.id)}
                   className="ctl-icon hover:text-red-400"
@@ -278,6 +299,18 @@ export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
               />
             </button>
           ))}
+          {canAddStep && (
+            <button
+              type="button"
+              onClick={() => onAddStep?.(`Paso ${currentSequence.frames.length + 1}`)}
+              className="h-7 px-2.5 ml-1 shrink-0 rounded-lg border border-cuervos-orange/50 bg-cuervos-orange/15 text-cuervos-orange hover:bg-cuervos-orange/25 text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
+              title="Guardar posición actual como nuevo paso"
+              aria-label="Agregar paso"
+            >
+              <Plus className="w-3 h-3" strokeWidth={2.5} />
+              <span>Paso</span>
+            </button>
+          )}
         </div>
       </div>
 

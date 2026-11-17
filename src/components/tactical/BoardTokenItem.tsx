@@ -27,6 +27,7 @@ export const BoardTokenItem: React.FC<BoardTokenItemProps> = ({
   const [isPressing, setIsPressing] = useState(false);
   const downPosRef = useRef<{ x: number; y: number } | null>(null);
   const hasMovedRef = useRef<boolean>(false);
+  const didDoubleTapRef = useRef<boolean>(false);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (isDrawingMode) return;
@@ -40,15 +41,17 @@ export const BoardTokenItem: React.FC<BoardTokenItemProps> = ({
 
     downPosRef.current = { x: e.clientX, y: e.clientY };
     hasMovedRef.current = false;
+    didDoubleTapRef.current = false;
     setIsPressing(true);
 
     const now = Date.now();
     const timeSinceLastTap = now - lastTapRef.current;
-    lastTapRef.current = now;
 
     // Check double tap for opponent badge assignment
     if (token.type === 'opponent' && timeSinceLastTap < 350) {
       if (onDoubleTapOpponent) {
+        didDoubleTapRef.current = true;
+        lastTapRef.current = 0;
         onDoubleTapOpponent(token.id);
         return;
       }
@@ -76,9 +79,18 @@ export const BoardTokenItem: React.FC<BoardTokenItemProps> = ({
 
     setIsPressing(false);
 
-    // If movement was less than 5px and not a cancel event, it's a tap!
-    if (e.type !== 'pointercancel' && !hasMovedRef.current && onTapToken) {
-      onTapToken(token.id);
+    // If movement was less than 5px and not a cancel event, it's a tap
+    if (e.type !== 'pointercancel' && !hasMovedRef.current) {
+      if (didDoubleTapRef.current) {
+        didDoubleTapRef.current = false;
+      } else {
+        lastTapRef.current = Date.now();
+        if (onTapToken) {
+          onTapToken(token.id);
+        }
+      }
+    } else {
+      didDoubleTapRef.current = false;
     }
 
     downPosRef.current = null;
@@ -231,7 +243,6 @@ export const BoardTokenItem: React.FC<BoardTokenItemProps> = ({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      onDoubleClick={() => onDoubleTapOpponent && onDoubleTapOpponent(token.id)}
       style={{
         left: `${token.x}%`,
         top: `${token.y}%`,
