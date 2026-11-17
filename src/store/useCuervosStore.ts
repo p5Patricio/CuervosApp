@@ -124,6 +124,8 @@ interface CuervosState {
   // Play Sequences Actions
   createSequence: (name: string, tipo: 'defensiva' | 'ofensiva') => string;
   addCurrentFrameToSequence: (sequenceId: string, frameName: string) => void;
+  updateCurrentSequenceFrame: (sequenceId: string, frameIndex: number, frameName?: string) => void;
+  deleteSequenceFrame: (sequenceId: string, frameIndex: number) => void;
   loadSequenceFrame: (sequenceId: string, frameIndex: number) => void;
   deleteSequence: (id: string) => void;
   setIsPlayingSequence: (playing: boolean) => void;
@@ -175,6 +177,22 @@ const applyPlayerToToken = (token: BoardToken, player: Player, role?: string): B
   fouls: player.faltasEnVivo,
   ...(role !== undefined ? { role } : {}),
 });
+
+/**
+ * Resolves live dorsal number, short label, and fouls on Cuervos court tokens
+ * directly from the canonical player roster by playerId.
+ */
+export const resolveCourtTokens = (tokens: BoardToken[], players: Player[]): BoardToken[] => {
+  const playersById = new Map(players.map((p) => [p.id, p]));
+
+  return tokens.map((token) => {
+    if (token.type !== 'cuervos' || !token.playerId) return token;
+    const player = playersById.get(token.playerId);
+    if (!player) return token;
+
+    return applyPlayerToToken(token, player);
+  });
+};
 
 /**
  * Updates token coordinates from a target layout while preserving active
@@ -389,6 +407,52 @@ export const useCuervosStore = create<CuervosState>()(
             return seq;
           }),
         }));
+      },
+
+      updateCurrentSequenceFrame: (sequenceId, frameIndex, frameName) => {
+        const currentTokens = JSON.parse(JSON.stringify(get().tokens)) as BoardToken[];
+        set((state) => ({
+          sequences: state.sequences.map((seq) => {
+            if (seq.id !== sequenceId || frameIndex < 0 || frameIndex >= seq.frames.length) {
+              return seq;
+            }
+            return {
+              ...seq,
+              frames: seq.frames.map((frame, idx) =>
+                idx === frameIndex
+                  ? {
+                      ...frame,
+                      tokens: currentTokens,
+                      ...(frameName && frameName.trim() ? { nombre: frameName.trim() } : {}),
+                    }
+                  : frame
+              ),
+            };
+          }),
+        }));
+      },
+
+      deleteSequenceFrame: (sequenceId, frameIndex) => {
+        const { sequences, activeSequenceId, activeSequenceFrameIndex, tokens } = get();
+        const seq = sequences.find((s) => s.id === sequenceId);
+        if (!seq || seq.frames.length <= 1) return;
+        if (frameIndex < 0 || frameIndex >= seq.frames.length) return;
+
+        const newFrames = seq.frames.filter((_, idx) => idx !== frameIndex);
+        const clampedIndex = Math.max(0, Math.min(activeSequenceFrameIndex, newFrames.length - 1));
+        const isActiveSequence = activeSequenceId === sequenceId;
+
+        set({
+          sequences: sequences.map((s) =>
+            s.id === sequenceId ? { ...s, frames: newFrames } : s
+          ),
+          ...(isActiveSequence
+            ? {
+                activeSequenceFrameIndex: clampedIndex,
+                tokens: mergeTokenPositions(tokens, newFrames[clampedIndex].tokens),
+              }
+            : {}),
+        });
       },
 
       loadSequenceFrame: (sequenceId, frameIndex) => {
@@ -803,20 +867,44 @@ export const useCuervosStore = create<CuervosState>()(
         scoutingCards: state.scoutingCards,
       }),
       migrate: (persistedState: any, version: number) => {
-        if (!persistedState) return persistedState;
+        if (!persistedState || typeof persistedState !== 'object') return persistedState;
+
+        let nextState = { ...persistedState };
+
         if (version < 2) {
-          const existingSeqs: PlaySequence[] = persistedState.sequences || [];
+          const existingSeqs: PlaySequence[] = nextState.sequences || [];
           const missingPlays = FUNDAMENTAL_5V5_PLAYS.filter(
             (p) => !existingSeqs.some((s) => s.id === p.id)
           );
-          return {
-            ...persistedState,
+          nextState = {
+            ...nextState,
             sequences: [...missingPlays, ...existingSeqs],
-            activeSequenceId: persistedState.activeSequenceId || 'play-pick-and-roll',
-            simulationSpeed: persistedState.simulationSpeed || 1,
+            activeSequenceId: nextState.activeSequenceId || 'play-pick-and-roll',
+            simulationSpeed: nextState.simulationSpeed || 1,
           };
         }
-        return persistedState;
+
+        if (Array.isArray(nextState.players)) {
+          const initialPlayersById = new Map(INITIAL_PLAYERS.map((p) => [p.id, p]));
+          const hasLegacySeedNames = nextState.players.some(
+            (p: Player) =>
+              typeof p?.nombre === 'string' &&
+              (p.nombre.includes('Mateo') || p.nombre.includes('Joaco'))
+          );
+
+          if (hasLegacySeedNames) {
+            nextState.players = nextState.players.map((p: Player) => {
+              const seedMatch = initialPlayersById.get(p.id);
+              return seedMatch ? { ...p, nombre: seedMatch.nombre } : p;
+            });
+          }
+        }
+
+        if (Array.isArray(nextState.tokens) && Array.isArray(nextState.players)) {
+          nextState.tokens = resolveCourtTokens(nextState.tokens, nextState.players);
+        }
+
+        return nextState;
       },
       storage: createJSONStorage(() => localStorage),
     }
