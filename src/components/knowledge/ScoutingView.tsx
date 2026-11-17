@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { useCuervosStore } from '../../store/useCuervosStore';
 import { RivalScoutingCard, OpponentBadge } from '../../types';
-import { Plus, Crosshair, EyeOff, Shield, Trash2, X, Gauge, TrendingUp, Target } from 'lucide-react';
+import { Plus, Crosshair, EyeOff, Shield, Edit3, Trash2, X, Gauge, TrendingUp, Target } from 'lucide-react';
 
 export const ScoutingView: React.FC = () => {
-  const { scoutingCards, addScoutingCard, deleteScoutingCard } = useCuervosStore();
+  const { scoutingCards, addScoutingCard, updateScoutingCard, deleteScoutingCard } = useCuervosStore();
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   // Form states
   const [nombreEquipo, setNombreEquipo] = useState('');
@@ -20,6 +21,45 @@ export const ScoutingView: React.FC = () => {
   const [keyBadge, setKeyBadge] = useState<OpponentBadge>('Tirador Letal');
   const [keyInstruction, setKeyInstruction] = useState('');
   const [playersList, setPlayersList] = useState<RivalScoutingCard['jugadoresClave']>([]);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setNombreEquipo('');
+    setRitmoDeJuego('Rápido y alocado');
+    setFortaleza('');
+    setDebilidadAExplotar('');
+    setDefensaSugerida('2-1-2');
+    setNotas('');
+    setPlayersList([]);
+    setKeyDorsal(10);
+    setKeyBadge('Tirador Letal');
+    setKeyInstruction('');
+  };
+
+  const handleOpenCreate = () => {
+    resetForm();
+    setModalOpen(true);
+  };
+
+  const handleEdit = (scout: RivalScoutingCard) => {
+    setEditingId(scout.id);
+    setNombreEquipo(scout.nombreEquipo);
+    setRitmoDeJuego(scout.ritmoDeJuego);
+    setFortaleza(scout.fortaleza);
+    setDebilidadAExplotar(scout.debilidadAExplotar);
+    setDefensaSugerida(scout.defensaSugerida);
+    setNotas(scout.notas);
+    setPlayersList(scout.jugadoresClave.map((player) => ({ ...player })));
+    setKeyDorsal(10);
+    setKeyBadge('Tirador Letal');
+    setKeyInstruction('');
+    setModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    resetForm();
+    setModalOpen(false);
+  };
 
   const handleAddPlayer = () => {
     if (!keyInstruction.trim()) return;
@@ -43,7 +83,7 @@ export const ScoutingView: React.FC = () => {
     e.preventDefault();
     if (!nombreEquipo.trim()) return;
 
-    addScoutingCard({
+    const payload = {
       nombreEquipo: nombreEquipo.trim(),
       ritmoDeJuego,
       fortaleza,
@@ -51,13 +91,15 @@ export const ScoutingView: React.FC = () => {
       defensaSugerida,
       jugadoresClave: playersList,
       notas,
-    });
+    };
 
-    // Reset
-    setNombreEquipo('');
-    setPlayersList([]);
-    setFortaleza('');
-    setDebilidadAExplotar('');
+    if (editingId) {
+      updateScoutingCard(editingId, payload);
+    } else {
+      addScoutingCard(payload);
+    }
+
+    resetForm();
     setModalOpen(false);
   };
 
@@ -81,7 +123,7 @@ export const ScoutingView: React.FC = () => {
           <p className="mt-1.5 text-[13px] text-slate-400 leading-snug">A quién flotar y a quién atacar 2v1.</p>
         </div>
 
-        <button type="button" onClick={() => setModalOpen(true)} className="btn-primary px-3.5 shrink-0">
+        <button type="button" onClick={handleOpenCreate} className="btn-primary px-3.5 shrink-0">
           <Plus className="w-4 h-4" strokeWidth={2.25} />
           <span>Rival</span>
         </button>
@@ -108,15 +150,26 @@ export const ScoutingView: React.FC = () => {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => deleteScoutingCard(scout.id)}
-                className="icon-btn-danger -mr-2 -mt-1.5"
-                aria-label="Eliminar ficha de scouting"
-                title="Eliminar ficha de scouting"
-              >
-                <Trash2 className="w-4 h-4" strokeWidth={2} />
-              </button>
+              <div className="flex items-center gap-1 -mr-2 -mt-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleEdit(scout)}
+                  className="icon-btn"
+                  aria-label="Editar ficha de scouting"
+                  title="Editar ficha de scouting"
+                >
+                  <Edit3 className="w-4 h-4" strokeWidth={2} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deleteScoutingCard(scout.id)}
+                  className="icon-btn-danger"
+                  aria-label="Eliminar ficha de scouting"
+                  title="Eliminar ficha de scouting"
+                >
+                  <Trash2 className="w-4 h-4" strokeWidth={2} />
+                </button>
+              </div>
             </div>
 
             {/* Strengths and weaknesses */}
@@ -171,13 +224,15 @@ export const ScoutingView: React.FC = () => {
         ))}
       </div>
 
-      {/* Add scouting modal */}
+      {/* Add / Edit scouting modal */}
       {modalOpen && (
         <div className="modal-backdrop">
           <form onSubmit={handleSubmit} className="modal-panel space-y-5">
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-xl font-bold uppercase text-cuervos-chalk leading-none">Nueva ficha rival</h3>
-              <button type="button" onClick={() => setModalOpen(false)} className="icon-btn -mr-2" aria-label="Cerrar">
+              <h3 className="font-display text-xl font-bold uppercase text-cuervos-chalk leading-none">
+                {editingId ? 'Editar ficha rival' : 'Nueva ficha rival'}
+              </h3>
+              <button type="button" onClick={handleCloseModal} className="icon-btn -mr-2" aria-label="Cerrar">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -318,11 +373,11 @@ export const ScoutingView: React.FC = () => {
             </div>
 
             <div className="flex gap-2 pt-1">
-              <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary flex-1">
+              <button type="button" onClick={handleCloseModal} className="btn-secondary flex-1">
                 Cancelar
               </button>
               <button type="submit" className="btn-primary flex-1">
-                Guardar scouting
+                {editingId ? 'Guardar cambios' : 'Guardar scouting'}
               </button>
             </div>
           </form>

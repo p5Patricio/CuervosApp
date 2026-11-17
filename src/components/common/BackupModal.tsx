@@ -14,6 +14,11 @@ export const BackupModal: React.FC<BackupModalProps> = ({ isOpen, onClose }) => 
 
   if (!isOpen) return null;
 
+  const handleClose = () => {
+    setStatusMessage(null);
+    onClose();
+  };
+
   const handleExport = () => {
     const jsonStr = exportDatabaseJson();
     const blob = new Blob([jsonStr], { type: 'application/json' });
@@ -44,6 +49,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({ isOpen, onClose }) => 
       }
     };
     reader.readAsText(file);
+    e.target.value = '';
   };
 
   const handleReset = () => {
@@ -54,80 +60,100 @@ export const BackupModal: React.FC<BackupModalProps> = ({ isOpen, onClose }) => 
   };
 
   const handleClearDemo = () => {
-    if (window.confirm('¿Deseas vaciar la plantilla, bitácoras y scouting de prueba para ingresar los datos reales de tu equipo? (Se mantendrán intactas las 3 defensas y la wiki táctica)')) {
+    if (
+      window.confirm(
+        '¿Deseas vaciar la plantilla, bitácoras y scouting de prueba para ingresar los datos reales de tu equipo? (Se mantendrán intactas las 3 defensas y la wiki táctica)'
+      )
+    ) {
       clearDemoRosterAndLogs();
-      setStatusMessage({ text: 'Plantilla de prueba y bitácoras limpiadas con éxito. Las defensas y el manual siguen listos.', type: 'success' });
+      setStatusMessage({
+        text: 'Plantilla de prueba y bitácoras limpiadas con éxito. Las defensas y el manual siguen listos.',
+        type: 'success',
+      });
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in">
-      <div className="bg-cuervos-dark border border-cuervos-border rounded-2xl w-full max-w-md p-5 shadow-2xl space-y-4">
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="backup-modal-title">
+      <div className="modal-panel sm:max-w-md space-y-5">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-cuervos-border pb-3">
-          <div className="flex items-center gap-2">
-            <Database className="w-5 h-5 text-cuervos-cyan" />
-            <h3 className="font-bold text-white text-base">Persistencia & Copias de Respaldo</h3>
+        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Database className="w-5 h-5 text-cuervos-orange shrink-0" strokeWidth={2} />
+            <h3 id="backup-modal-title" className="font-display text-xl font-bold uppercase text-cuervos-chalk leading-none">
+              Persistencia y respaldo
+            </h3>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-cuervos-elevated"
-          >
+          <button type="button" onClick={handleClose} className="icon-btn -mr-2" aria-label="Cerrar">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <p className="text-xs text-slate-300 leading-relaxed">
-          CuervosApp es <strong>100% Local-First</strong>. Tus tácticas, plantilla y partidos quedan guardados en este dispositivo sin depender de internet. Puedes exportar o importar un archivo <code>.json</code> para sincronizar con tu tablet u otro teléfono.
+        <p className="text-[13px] text-slate-400 leading-relaxed">
+          CuervosApp es <strong className="text-cuervos-chalk font-semibold">100% Local-First</strong>. Tus tácticas,
+          plantilla y partidos se guardan en este dispositivo sin depender de internet. Exporta o importa un archivo{' '}
+          <code className="px-1.5 py-0.5 rounded bg-cuervos-black border border-white/10 text-slate-200 font-mono text-xs">
+            .json
+          </code>{' '}
+          para sincronizar con otro equipo.
         </p>
 
         {statusMessage && (
           <div
-            className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
+            role="status"
+            className={`p-3 rounded-xl border text-xs flex items-center gap-2.5 ${
               statusMessage.type === 'success'
-                ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
-                : 'bg-red-950/60 border-red-500/40 text-red-300'
+                ? 'bg-cuervos-black border-cuervos-orange/35 text-orange-100'
+                : 'bg-red-950/40 border-red-500/35 text-red-200'
             }`}
           >
             {statusMessage.type === 'success' ? (
-              <CheckCircle className="w-4 h-4 shrink-0" />
+              <CheckCircle className="w-4 h-4 text-cuervos-orange shrink-0" strokeWidth={2} />
             ) : (
-              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" strokeWidth={2} />
             )}
             <span>{statusMessage.text}</span>
           </div>
         )}
 
         {/* Action Buttons */}
-        <div className="space-y-2 pt-1">
+        <div className="space-y-2.5">
           {/* Export */}
           <button
+            type="button"
             onClick={handleExport}
-            className="w-full flex items-center justify-between p-3 rounded-xl bg-cuervos-elevated hover:bg-cuervos-border border border-cuervos-border/70 text-xs font-bold text-white transition-all shadow-sm"
+            className="btn-primary w-full justify-between px-4 py-3 min-h-[52px] h-auto whitespace-normal text-left"
           >
-            <div className="flex items-center gap-2.5">
-              <Download className="w-4 h-4 text-cuervos-cyan" />
-              <div className="text-left">
-                <span className="block">Exportar Respaldo (.json)</span>
-                <span className="text-[10px] text-slate-400 font-normal">Descargar copia completa de jugadores y pizarras</span>
+            <div className="flex items-center gap-3 min-w-0">
+              <Download className="w-4 h-4 text-white shrink-0" strokeWidth={2.25} />
+              <div className="min-w-0">
+                <span className="block text-sm font-semibold text-white leading-tight">Exportar respaldo (.json)</span>
+                <span className="block text-xs text-white/85 font-normal leading-snug">
+                  Descargar copia completa de jugadores y pizarras
+                </span>
               </div>
             </div>
-            <span className="text-[10px] text-cuervos-cyan">Descargar</span>
+            <span className="text-xs font-semibold text-white shrink-0">Descargar</span>
           </button>
 
           {/* Import */}
           <button
+            type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="w-full flex items-center justify-between p-3 rounded-xl bg-cuervos-elevated hover:bg-cuervos-border border border-cuervos-border/70 text-xs font-bold text-white transition-all shadow-sm"
+            className="btn-secondary w-full justify-between px-4 py-3 min-h-[52px] h-auto whitespace-normal text-left bg-cuervos-black border-white/10 hover:bg-white/5"
           >
-            <div className="flex items-center gap-2.5">
-              <Upload className="w-4 h-4 text-amber-400" />
-              <div className="text-left">
-                <span className="block">Importar Respaldo (.json)</span>
-                <span className="text-[10px] text-slate-400 font-normal">Cargar archivo de respaldo previo</span>
+            <div className="flex items-center gap-3 min-w-0">
+              <Upload className="w-4 h-4 text-cuervos-orange shrink-0" strokeWidth={2} />
+              <div className="min-w-0">
+                <span className="block text-sm font-semibold text-cuervos-chalk leading-tight">
+                  Importar respaldo (.json)
+                </span>
+                <span className="block text-xs text-slate-400 font-normal leading-snug">
+                  Cargar archivo de respaldo previo
+                </span>
               </div>
             </div>
-            <span className="text-[10px] text-amber-400">Subir</span>
+            <span className="text-xs font-semibold text-cuervos-orange shrink-0">Subir</span>
           </button>
           <input
             ref={fileInputRef}
@@ -137,42 +163,49 @@ export const BackupModal: React.FC<BackupModalProps> = ({ isOpen, onClose }) => 
             className="hidden"
           />
 
-          {/* Reset */}
-          <button
-            onClick={handleReset}
-            className="w-full flex items-center justify-between p-3 rounded-xl bg-red-950/20 hover:bg-red-950/40 border border-red-500/30 text-xs font-bold text-red-300 transition-all"
-          >
-            <div className="flex items-center gap-2.5">
-              <RotateCcw className="w-4 h-4 text-red-400" />
-              <div className="text-left">
-                <span className="block">Restaurar Datos Semilla</span>
-                <span className="text-[10px] text-slate-400 font-normal">Restablecer plantilla inicial y formaciones oficiales</span>
-              </div>
-            </div>
-            <span className="text-[10px] text-red-400">Reset</span>
-          </button>
-
           {/* Clear Demo Data */}
           <button
+            type="button"
             onClick={handleClearDemo}
-            className="w-full flex items-center justify-between p-3 rounded-xl bg-cuervos-elevated hover:bg-cuervos-border border border-slate-700 text-xs font-bold text-slate-300 hover:text-white transition-all"
+            className="btn-secondary w-full justify-between px-4 py-3 min-h-[52px] h-auto whitespace-normal text-left bg-cuervos-black border-white/10 hover:bg-white/5"
           >
-            <div className="flex items-center gap-2.5">
-              <UserMinus className="w-4 h-4 text-slate-400" />
-              <div className="text-left">
-                <span className="block">Limpiar Demo y Empezar de Cero</span>
-                <span className="text-[10px] text-slate-400 font-normal">Vaciar jugadores y partidos para cargar tu equipo real</span>
+            <div className="flex items-center gap-3 min-w-0">
+              <UserMinus className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={2} />
+              <div className="min-w-0">
+                <span className="block text-sm font-semibold text-cuervos-chalk leading-tight">
+                  Limpiar demo y empezar de cero
+                </span>
+                <span className="block text-xs text-slate-400 font-normal leading-snug">
+                  Vaciar jugadores y partidos para cargar tu equipo real
+                </span>
               </div>
             </div>
-            <span className="text-[10px] text-slate-400">Limpiar</span>
+            <span className="text-xs font-semibold text-slate-400 shrink-0">Limpiar</span>
+          </button>
+
+          {/* Reset */}
+          <button
+            type="button"
+            onClick={handleReset}
+            className="btn w-full justify-between px-4 py-3 min-h-[52px] h-auto whitespace-normal text-left bg-cuervos-black border border-red-500/25 text-red-200 hover:bg-red-500/10 hover:border-red-500/40"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <RotateCcw className="w-4 h-4 text-red-400 shrink-0" strokeWidth={2} />
+              <div className="min-w-0">
+                <span className="block text-sm font-semibold text-red-200 leading-tight">
+                  Restaurar datos semilla
+                </span>
+                <span className="block text-xs text-slate-400 font-normal leading-snug">
+                  Restablecer plantilla inicial y formaciones oficiales
+                </span>
+              </div>
+            </div>
+            <span className="text-xs font-semibold text-red-400 shrink-0">Reset</span>
           </button>
         </div>
 
-        <div className="pt-2">
-          <button
-            onClick={onClose}
-            className="w-full py-2 rounded-xl bg-cuervos-elevated text-xs font-bold text-slate-300 hover:text-white"
-          >
+        <div className="pt-1">
+          <button type="button" onClick={handleClose} className="btn-secondary w-full">
             Cerrar
           </button>
         </div>

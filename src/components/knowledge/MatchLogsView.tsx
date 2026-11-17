@@ -1,18 +1,22 @@
 import React, { useState } from 'react';
 import { useCuervosStore } from '../../store/useCuervosStore';
 import { MatchRecord } from '../../types';
-import { Plus, BatteryCharging, Shield, Calendar, Trash2, X } from 'lucide-react';
+import { Plus, BatteryCharging, Shield, Calendar, Edit3, Trash2, X } from 'lucide-react';
 
 const scoreInputClass =
   'w-full min-h-[44px] bg-cuervos-black text-center text-base font-display font-bold tabular-nums rounded-lg border border-white/10 focus:border-cuervos-orange focus:outline-none';
 
+const getDefaultFecha = () =>
+  new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+
 export const MatchLogsView: React.FC = () => {
-  const { matchLogs, addMatchLog, deleteMatchLog } = useCuervosStore();
+  const { matchLogs, addMatchLog, updateMatchLog, deleteMatchLog } = useCuervosStore();
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   // Form states
   const [equipoRival, setEquipoRival] = useState('');
-  const [fecha, setFecha] = useState(new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }));
+  const [fecha, setFecha] = useState(getDefaultFecha);
   const [q1C, setQ1C] = useState(15);
   const [q1R, setQ1R] = useState(12);
   const [q2C, setQ2C] = useState(14);
@@ -29,11 +33,56 @@ export const MatchLogsView: React.FC = () => {
   const totalRival = q1R + q2R + q3R + q4R;
   const resultado: 'Victoria' | 'Derrota' = totalCuervos >= totalRival ? 'Victoria' : 'Derrota';
 
+  const resetForm = () => {
+    setEditingId(null);
+    setEquipoRival('');
+    setFecha(getDefaultFecha());
+    setQ1C(15);
+    setQ1R(12);
+    setQ2C(14);
+    setQ2R(16);
+    setQ3C(18);
+    setQ3R(14);
+    setQ4C(20);
+    setQ4R(15);
+    setDefensaMasEfectiva('Zona 2-1-2 Compacta');
+    setNivelEnergiaQ4('Óptima (Pudimos presionar)');
+    setNotasTacticas('');
+  };
+
+  const handleOpenCreate = () => {
+    resetForm();
+    setModalOpen(true);
+  };
+
+  const handleEdit = (match: MatchRecord) => {
+    setEditingId(match.id);
+    setEquipoRival(match.equipoRival);
+    setFecha(match.fecha);
+    setQ1C(match.q1.cuervos);
+    setQ1R(match.q1.rival);
+    setQ2C(match.q2.cuervos);
+    setQ2R(match.q2.rival);
+    setQ3C(match.q3.cuervos);
+    setQ3R(match.q3.rival);
+    setQ4C(match.q4.cuervos);
+    setQ4R(match.q4.rival);
+    setDefensaMasEfectiva(match.defensaMasEfectiva);
+    setNivelEnergiaQ4(match.nivelEnergiaQ4);
+    setNotasTacticas(match.notasTacticas);
+    setModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    resetForm();
+    setModalOpen(false);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!equipoRival.trim()) return;
 
-    addMatchLog({
+    const payload = {
       fecha,
       equipoRival: equipoRival.trim(),
       q1: { cuervos: q1C, rival: q1R },
@@ -44,8 +93,15 @@ export const MatchLogsView: React.FC = () => {
       nivelEnergiaQ4,
       resultado,
       notasTacticas,
-    });
+    };
 
+    if (editingId) {
+      updateMatchLog(editingId, payload);
+    } else {
+      addMatchLog(payload);
+    }
+
+    resetForm();
     setModalOpen(false);
   };
 
@@ -65,7 +121,7 @@ export const MatchLogsView: React.FC = () => {
           <p className="mt-1.5 text-[13px] text-slate-400 leading-snug">Marcador por cuartos y energía en el Q4.</p>
         </div>
 
-        <button type="button" onClick={() => setModalOpen(true)} className="btn-primary px-3.5 shrink-0">
+        <button type="button" onClick={handleOpenCreate} className="btn-primary px-3.5 shrink-0">
           <Plus className="w-4 h-4" strokeWidth={2.25} />
           <span>Partido</span>
         </button>
@@ -98,15 +154,26 @@ export const MatchLogsView: React.FC = () => {
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => deleteMatchLog(m.id)}
-                  className="icon-btn-danger -mr-2"
-                  aria-label="Eliminar registro"
-                  title="Eliminar registro"
-                >
-                  <Trash2 className="w-4 h-4" strokeWidth={2} />
-                </button>
+                <div className="flex items-center gap-1 -mr-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleEdit(m)}
+                    className="icon-btn"
+                    aria-label="Editar registro"
+                    title="Editar registro"
+                  >
+                    <Edit3 className="w-4 h-4" strokeWidth={2} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteMatchLog(m.id)}
+                    className="icon-btn-danger"
+                    aria-label="Eliminar registro"
+                    title="Eliminar registro"
+                  >
+                    <Trash2 className="w-4 h-4" strokeWidth={2} />
+                  </button>
+                </div>
               </div>
 
               {/* Scoreboard */}
@@ -178,13 +245,15 @@ export const MatchLogsView: React.FC = () => {
         })}
       </div>
 
-      {/* Add match modal */}
+      {/* Add / Edit match modal */}
       {modalOpen && (
         <div className="modal-backdrop">
           <form onSubmit={handleSubmit} className="modal-panel space-y-5">
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-xl font-bold uppercase text-cuervos-chalk leading-none">Nuevo partido</h3>
-              <button type="button" onClick={() => setModalOpen(false)} className="icon-btn -mr-2" aria-label="Cerrar">
+              <h3 className="font-display text-xl font-bold uppercase text-cuervos-chalk leading-none">
+                {editingId ? 'Editar partido' : 'Nuevo partido'}
+              </h3>
+              <button type="button" onClick={handleCloseModal} className="icon-btn -mr-2" aria-label="Cerrar">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -289,11 +358,11 @@ export const MatchLogsView: React.FC = () => {
             </div>
 
             <div className="flex gap-2 pt-1">
-              <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary flex-1">
+              <button type="button" onClick={handleCloseModal} className="btn-secondary flex-1">
                 Cancelar
               </button>
               <button type="submit" className="btn-primary flex-1">
-                Guardar partido
+                {editingId ? 'Guardar cambios' : 'Guardar partido'}
               </button>
             </div>
           </form>
