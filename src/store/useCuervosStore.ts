@@ -23,6 +23,8 @@ import {
   DEFAULT_BOARD_TOKENS 
 } from '../data/seedData';
 import { FUNDAMENTAL_5V5_PLAYS } from '../data/tacticalPlays';
+import { parseBackup } from '../lib/backupValidation';
+import { STORAGE_KEY } from '../lib/storageKey';
 
 export const INITIAL_SEQUENCES: PlaySequence[] = [
   ...FUNDAMENTAL_5V5_PLAYS,
@@ -198,7 +200,7 @@ export const resolveCourtTokens = (tokens: BoardToken[], players: Player[]): Boa
  * Updates token coordinates from a target layout while preserving active
  * on-court substitutions, live fouls, and opponent scouting badges.
  */
-const mergeTokenPositions = (currentTokens: BoardToken[], targetTokens: BoardToken[]): BoardToken[] => {
+export const mergeTokenPositions = (currentTokens: BoardToken[], targetTokens: BoardToken[]): BoardToken[] => {
   const currentById = new Map(currentTokens.map((t) => [t.id, t]));
 
   return targetTokens.map((target) => {
@@ -225,6 +227,31 @@ const mergeTokenPositions = (currentTokens: BoardToken[], targetTokens: BoardTok
 
     return { ...target };
   });
+};
+
+/**
+ * Interpolates token coordinates from startTokens to endTokens at the given ease factor,
+ * preserving active player identity and opponent badges from liveTokens.
+ */
+export const interpolateFrameTokens = (
+  liveTokens: BoardToken[],
+  startTokens: BoardToken[],
+  endTokens: BoardToken[],
+  ease: number
+): BoardToken[] => {
+  const endById = new Map(endTokens.map((t) => [t.id, t]));
+
+  const interpolated = startTokens.map((start) => {
+    const target = endById.get(start.id);
+    if (!target) return { ...start };
+    return {
+      ...start,
+      x: start.x + (target.x - start.x) * ease,
+      y: start.y + (target.y - start.y) * ease,
+    };
+  });
+
+  return mergeTokenPositions(liveTokens, interpolated);
 };
 
 export const useCuervosStore = create<CuervosState>()(
@@ -539,10 +566,14 @@ export const useCuervosStore = create<CuervosState>()(
                 enBanca: true,
               };
             }
+            const isOnCourt = state.tokens.some(
+              (t) => t.type === 'cuervos' && t.playerId === id
+            );
             return {
               ...p,
               asistencia: 'presente',
-              enBanca: !p.esTitular,
+              esTitular: isOnCourt,
+              enBanca: !isOnCourt,
             };
           }),
         })),
@@ -804,30 +835,34 @@ export const useCuervosStore = create<CuervosState>()(
       },
 
       importDatabaseJson: (jsonString) => {
-        try {
-          const parsed = JSON.parse(jsonString);
-          if (!parsed || typeof parsed !== 'object' || !parsed.data || typeof parsed.data !== 'object') {
-            return false;
-          }
-          const d = parsed.data;
-          if (!Array.isArray(d.players) || !Array.isArray(d.tokens)) {
-            return false;
-          }
-
-          set({
-            players: d.players,
-            tokens: d.tokens,
-            drawings: Array.isArray(d.drawings) ? d.drawings : [],
-            sequences: Array.isArray(d.sequences) ? d.sequences : get().sequences,
-            tacticalCards: Array.isArray(d.tacticalCards) ? d.tacticalCards : get().tacticalCards,
-            matchLogs: Array.isArray(d.matchLogs) ? d.matchLogs : get().matchLogs,
-            scoutingCards: Array.isArray(d.scoutingCards) ? d.scoutingCards : get().scoutingCards,
-          });
-          return true;
-        } catch (e) {
-          console.error('Error importing CuervosApp database:', e);
+        const data = parseBackup(jsonString);
+        if (!data) {
           return false;
         }
+
+        const current = get();
+        const nextSequences = data.sequences ?? current.sequences;
+        const hasActiveSequence =
+          current.activeSequenceId !== null &&
+          nextSequences.some((seq) => seq.id === current.activeSequenceId);
+        const nextActiveSequenceId = hasActiveSequence
+          ? current.activeSequenceId
+          : (nextSequences[0]?.id ?? null);
+
+        set({
+          players: data.players,
+          tokens: data.tokens,
+          drawings: data.drawings ?? [],
+          sequences: nextSequences,
+          tacticalCards: data.tacticalCards ?? current.tacticalCards,
+          matchLogs: data.matchLogs ?? current.matchLogs,
+          scoutingCards: data.scoutingCards ?? current.scoutingCards,
+          isPlayingSequence: false,
+          selectedPlayerId: null,
+          activeSequenceId: nextActiveSequenceId,
+          activeSequenceFrameIndex: 0,
+        });
+        return true;
       },
 
       resetToSeedData: () => {
@@ -850,7 +885,7 @@ export const useCuervosStore = create<CuervosState>()(
       },
     }),
     {
-      name: 'cuervos-app-storage',
+      name: STORAGE_KEY,
       version: 2,
       partialize: (state) => ({
         players: state.players,

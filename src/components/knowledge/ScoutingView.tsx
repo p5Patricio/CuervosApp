@@ -162,7 +162,15 @@ export const ScoutingView: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => deleteScoutingCard(scout.id)}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `¿Deseas eliminar la ficha de scouting de "${scout.nombreEquipo}"?`
+                      )
+                    ) {
+                      deleteScoutingCard(scout.id);
+                    }
+                  }}
                   className="icon-btn-danger"
                   aria-label="Eliminar ficha de scouting"
                   title="Eliminar ficha de scouting"

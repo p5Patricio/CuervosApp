@@ -137,7 +137,7 @@ export interface MatchRecord {
   q4: MatchQuarterScore;
   defensaMasEfectiva: 'Zona 2-1-2 Compacta' | 'Zona 1-3-1 Agresiva' | 'Zona 3-2 Modificada' | 'Hombre a Hombre';
   nivelEnergiaQ4: 'Óptima (Pudimos presionar)' | 'Media (Aguantamos)' | 'Agotados (Cayeron piernas)';
-  resultado: 'Victoria' | 'Derrota';
+  resultado: 'Victoria' | 'Derrota' | 'Empate';
   notasTacticas: string;
 }
 

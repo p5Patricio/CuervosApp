@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
-import { useCuervosStore } from '../../store/useCuervosStore';
+import { useCuervosStore, interpolateFrameTokens } from '../../store/useCuervosStore';
 import { FibaCourtSvg } from './FibaCourtSvg';
 import { BoardTokenItem } from './BoardTokenItem';
 import { DrawingCanvas } from './DrawingCanvas';
@@ -379,15 +379,12 @@ export const TacticalBoard: React.FC = () => {
         t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
       // Calculate interpolated positions for all 11 tokens without writing to store/localStorage
-      const nextTokens = startTokens.map((start) => {
-        const target = endTokens.find((item) => item.id === start.id);
-        if (!target) return start;
-        return {
-          ...start,
-          x: start.x + (target.x - start.x) * ease,
-          y: start.y + (target.y - start.y) * ease,
-        };
-      });
+      const nextTokens = interpolateFrameTokens(
+        useCuervosStore.getState().tokens,
+        startTokens,
+        endTokens,
+        ease
+      );
 
       if (t >= 1) {
         // Step finished! Clear transient frames and commit step to store

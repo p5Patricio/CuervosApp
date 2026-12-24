@@ -38,9 +38,25 @@ export const BackupModal: React.FC<BackupModalProps> = ({ isOpen, onClose }) => 
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (
+      !window.confirm(
+        '¿Deseas importar este respaldo? Los datos actuales en este dispositivo serán reemplazados.'
+      )
+    ) {
+      e.target.value = '';
+      return;
+    }
+
     const reader = new FileReader();
+    reader.onerror = () => {
+      setStatusMessage({ text: 'Error: El archivo no tiene un formato válido de CuervosApp.', type: 'error' });
+    };
     reader.onload = (event) => {
-      const content = event.target?.result as string;
+      const content = event.target?.result;
+      if (typeof content !== 'string') {
+        setStatusMessage({ text: 'Error: El archivo no tiene un formato válido de CuervosApp.', type: 'error' });
+        return;
+      }
       const ok = importDatabaseJson(content);
       if (ok) {
         setStatusMessage({ text: 'Base de datos restaurada correctamente.', type: 'success' });

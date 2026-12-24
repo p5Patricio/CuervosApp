@@ -132,7 +132,11 @@ export const TacticalManualView: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => deleteTacticalCard(card.id)}
+                  onClick={() => {
+                    if (window.confirm(`¿Deseas eliminar la tarjeta táctica "${card.titulo}"?`)) {
+                      deleteTacticalCard(card.id);
+                    }
+                  }}
                   className="icon-btn-danger"
                   aria-label="Eliminar principio"
                   title="Eliminar"

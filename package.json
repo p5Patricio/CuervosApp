@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "node tests/tactical_simulation_audit.cjs && node tests/adversarial_m2_audit.cjs && node tests/store_behavioral_audit.cjs"
+    "test": "node tests/tactical_simulation_audit.cjs && node tests/adversarial_m2_audit.cjs && node tests/store_behavioral_audit.cjs && node tests/phase1_data_safety.cjs"
   },
   "dependencies": {
     "lucide-react": "^1.16.0",
