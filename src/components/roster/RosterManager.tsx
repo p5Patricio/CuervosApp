@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useCuervosStore } from '../../store/useCuervosStore';
 import { PlayerCard } from './PlayerCard';
 import { PlanBAdvisor } from './PlanBAdvisor';
-import { PlayerModal } from './PlayerModal';
+import { PlayerModal, type PlayerSaveData } from './PlayerModal';
 import { Player } from '../../types';
 import { UserPlus, AlertTriangle, UserCheck } from 'lucide-react';
 
@@ -46,8 +46,8 @@ export const RosterManager: React.FC = () => {
     setModalOpen(true);
   };
 
-  const handleSavePlayer = (data: any) => {
-    if (data.id) {
+  const handleSavePlayer = (data: PlayerSaveData) => {
+    if ('id' in data) {
       updatePlayer(data.id, data);
     } else {
       addPlayer(data);

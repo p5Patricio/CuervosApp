@@ -168,6 +168,22 @@ interface CuervosState {
   resetToSeedData: () => void;
 }
 
+type PersistedCuervosState = Pick<
+  CuervosState,
+  | 'players'
+  | 'tokens'
+  | 'drawings'
+  | 'activeFormationId'
+  | 'currentStepIndex'
+  | 'sequences'
+  | 'activeSequenceId'
+  | 'activeSequenceFrameIndex'
+  | 'simulationSpeed'
+  | 'tacticalCards'
+  | 'matchLogs'
+  | 'scoutingCards'
+>;
+
 const formatPlayerTokenLabel = (nombre: string): string =>
   nombre.trim().split(' ')[0].slice(0, 4).toUpperCase();
 
@@ -901,10 +917,14 @@ export const useCuervosStore = create<CuervosState>()(
         matchLogs: state.matchLogs,
         scoutingCards: state.scoutingCards,
       }),
-      migrate: (persistedState: any, version: number) => {
-        if (!persistedState || typeof persistedState !== 'object') return persistedState;
+      migrate: (persistedState: unknown, version: number): PersistedCuervosState => {
+        if (!persistedState || typeof persistedState !== 'object') {
+          return persistedState as PersistedCuervosState;
+        }
 
-        let nextState = { ...persistedState };
+        let nextState: Partial<PersistedCuervosState> = {
+          ...(persistedState as Partial<PersistedCuervosState>),
+        };
 
         if (version < 2) {
           const existingSeqs: PlaySequence[] = nextState.sequences || [];
@@ -922,13 +942,13 @@ export const useCuervosStore = create<CuervosState>()(
         if (Array.isArray(nextState.players)) {
           const initialPlayersById = new Map(INITIAL_PLAYERS.map((p) => [p.id, p]));
           const hasLegacySeedNames = nextState.players.some(
-            (p: Player) =>
+            (p) =>
               typeof p?.nombre === 'string' &&
               (p.nombre.includes('Mateo') || p.nombre.includes('Joaco'))
           );
 
           if (hasLegacySeedNames) {
-            nextState.players = nextState.players.map((p: Player) => {
+            nextState.players = nextState.players.map((p) => {
               const seedMatch = initialPlayersById.get(p.id);
               return seedMatch ? { ...p, nombre: seedMatch.nombre } : p;
             });
@@ -939,7 +959,7 @@ export const useCuervosStore = create<CuervosState>()(
           nextState.tokens = resolveCourtTokens(nextState.tokens, nextState.players);
         }
 
-        return nextState;
+        return nextState as PersistedCuervosState;
       },
       storage: createJSONStorage(() => localStorage),
     }

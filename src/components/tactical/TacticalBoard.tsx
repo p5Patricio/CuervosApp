@@ -346,6 +346,7 @@ export const TacticalBoard: React.FC = () => {
         cancelAnimationFrame(simRafIdRef.current);
         simRafIdRef.current = null;
       }
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset transient interpolated tokens when playback stops
       setSimTokens(null);
       return;
     }
@@ -413,6 +414,7 @@ export const TacticalBoard: React.FC = () => {
       }
       setSimTokens(null);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- activeSequenceFrameIndex is advanced by this effect and adding it would restart the animation at each step
   }, [
     isPlayingSequence,
     activeSequenceId,

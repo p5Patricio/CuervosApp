@@ -343,7 +343,7 @@ export const MatchLogsView: React.FC = () => {
                 <label className="field-label">Defensa más efectiva</label>
                 <select
                   value={defensaMasEfectiva}
-                  onChange={(e) => setDefensaMasEfectiva(e.target.value as any)}
+                  onChange={(e) => setDefensaMasEfectiva(e.target.value as MatchRecord['defensaMasEfectiva'])}
                   className="field"
                 >
                   <option value="Zona 2-1-2 Compacta">Zona 2-1-2 Compacta</option>
@@ -357,7 +357,7 @@ export const MatchLogsView: React.FC = () => {
                 <label className="field-label">Energía en Q4</label>
                 <select
                   value={nivelEnergiaQ4}
-                  onChange={(e) => setNivelEnergiaQ4(e.target.value as any)}
+                  onChange={(e) => setNivelEnergiaQ4(e.target.value as MatchRecord['nivelEnergiaQ4'])}
                   className="field"
                 >
                   <option value="Óptima (Pudimos presionar)">Óptima (Pudimos presionar)</option>

@@ -29,6 +29,5 @@ The user requested a complete UI/UX polish to eliminate clutter and visual aggre
 
 ## Code Quality & Verification
 - Preserve existing data structures in `src/types/index.ts`, `src/data/seedData.ts`, and `src/data/tacticalPlays.ts`.
-- Ensure all 33 tests in `npm test` continue to pass.
-- Verify production build with `npm run build`.
+- Run `npm run check` (`lint`, `typecheck`, `test`, and `build`) to verify changes, ensuring all legacy checks (`npm run test:legacy`) continue to pass.
 - Conventional commits only (no AI attribution or Co-Authored-By).

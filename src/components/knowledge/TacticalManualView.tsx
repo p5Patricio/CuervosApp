@@ -192,7 +192,7 @@ export const TacticalManualView: React.FC = () => {
                 <label className="field-label">Categoría</label>
                 <select
                   value={seccion}
-                  onChange={(e) => setSeccion(e.target.value as any)}
+                  onChange={(e) => setSeccion(e.target.value as TacticalCard['seccion'])}
                   className="field"
                 >
                   <option value="reglas_de_oro">Reglas de Oro</option>
