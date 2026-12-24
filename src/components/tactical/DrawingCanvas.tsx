@@ -10,14 +10,14 @@ interface DrawingCanvasProps {
   className?: string;
 }
 
-export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
+export const DrawingCanvas = React.memo(function DrawingCanvas({
   drawingMode,
   drawings,
   drawColor,
   drawWidth,
   onAddDrawing,
   className = '',
-}) => {
+}: DrawingCanvasProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [currentPoints, setCurrentPoints] = useState<DrawingPoint[]>([]);
   const isDrawingRef = useRef(false);
@@ -169,4 +169,4 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
       )}
     </svg>
   );
-};
+});

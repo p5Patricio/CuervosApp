@@ -196,7 +196,11 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => onDelete(player.id)}
+            onClick={() => {
+              if (window.confirm(`¿Deseas eliminar al jugador "${player.nombre}" de la plantilla?`)) {
+                onDelete(player.id);
+              }
+            }}
             className="icon-btn-danger"
             aria-label="Eliminar jugador"
             title="Eliminar de la plantilla"

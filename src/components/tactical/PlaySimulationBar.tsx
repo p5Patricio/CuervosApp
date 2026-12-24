@@ -31,7 +31,7 @@ interface PlaySimulationBarProps {
   onDeleteSequence?: (id: string) => void;
 }
 
-export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
+export const PlaySimulationBar = React.memo(function PlaySimulationBar({
   sequences,
   activeSequenceId,
   activeSequenceFrameIndex,
@@ -47,7 +47,7 @@ export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
   onUpdateStep,
   onDeleteStep,
   onDeleteSequence,
-}) => {
+}: PlaySimulationBarProps) {
   const [showTacticalInfo, setShowTacticalInfo] = useState(false);
   const [showNewModal, setShowNewModal] = useState(false);
   const [newPlayName, setNewPlayName] = useState('');
@@ -94,6 +94,25 @@ export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
   const canDeleteStep = Boolean(
     onDeleteStep && !isPlaying && isCustomSequence && currentSequence.frames.length > 1
   );
+
+  const handleConfirmDeleteStep = () => {
+    if (!onDeleteStep) return;
+    const stepLabel = currentFrame?.nombre || `Paso ${activeSequenceFrameIndex + 1}`;
+    if (
+      window.confirm(
+        `¿Deseas eliminar "${stepLabel}" de la jugada "${currentSequence.nombre}"?`
+      )
+    ) {
+      onDeleteStep();
+    }
+  };
+
+  const handleConfirmDeleteSequence = () => {
+    if (!onDeleteSequence) return;
+    if (window.confirm(`¿Deseas eliminar la jugada "${currentSequence.nombre}"?`)) {
+      onDeleteSequence(currentSequence.id);
+    }
+  };
 
   return (
     <div className="relative select-none">
@@ -187,7 +206,7 @@ export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
             {canDeleteStep && (
               <button
                 type="button"
-                onClick={onDeleteStep}
+                onClick={handleConfirmDeleteStep}
                 className="h-9 px-3 rounded-lg text-xs font-semibold shrink-0 border border-white/15 bg-white/5 text-slate-300 hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-400 inline-flex items-center gap-1.5 transition-colors"
                 title="Borrar el paso actual de la jugada"
                 aria-label="Borrar paso"
@@ -234,7 +253,7 @@ export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
                 !currentSequence.id.startsWith('play-') &&
                 currentSequence.id !== 'seq-default-1' && (
                 <button
-                  onClick={() => onDeleteSequence(currentSequence.id)}
+                  onClick={handleConfirmDeleteSequence}
                   className="ctl-icon hover:text-red-400"
                   title="Eliminar jugada"
                   aria-label="Eliminar jugada"
@@ -362,7 +381,7 @@ export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
           {canDeleteStep && (
             <button
               type="button"
-              onClick={onDeleteStep}
+              onClick={handleConfirmDeleteStep}
               className="h-7 px-2 shrink-0 rounded-lg border border-white/15 bg-white/5 text-slate-300 hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-400 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
               title="Borrar el paso actual de la jugada"
               aria-label="Borrar paso"
@@ -449,4 +468,4 @@ export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
       )}
     </div>
   );
-};
+});

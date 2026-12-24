@@ -1,10 +1,18 @@
 import React, { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useCuervosStore } from '../../store/useCuervosStore';
 import { RivalScoutingCard, OpponentBadge } from '../../types';
 import { Plus, Crosshair, EyeOff, Shield, Edit3, Trash2, X, Gauge, TrendingUp, Target } from 'lucide-react';
 
 export const ScoutingView: React.FC = () => {
-  const { scoutingCards, addScoutingCard, updateScoutingCard, deleteScoutingCard } = useCuervosStore();
+  const { scoutingCards, addScoutingCard, updateScoutingCard, deleteScoutingCard } = useCuervosStore(
+    useShallow((state) => ({
+      scoutingCards: state.scoutingCards,
+      addScoutingCard: state.addScoutingCard,
+      updateScoutingCard: state.updateScoutingCard,
+      deleteScoutingCard: state.deleteScoutingCard,
+    }))
+  );
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -162,7 +170,15 @@ export const ScoutingView: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => deleteScoutingCard(scout.id)}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `¿Deseas eliminar la ficha de scouting de "${scout.nombreEquipo}"?`
+                      )
+                    ) {
+                      deleteScoutingCard(scout.id);
+                    }
+                  }}
                   className="icon-btn-danger"
                   aria-label="Eliminar ficha de scouting"
                   title="Eliminar ficha de scouting"
@@ -251,7 +267,11 @@ export const ScoutingView: React.FC = () => {
               </div>
               <div>
                 <label className="field-label">Ritmo de juego</label>
-                <select value={ritmoDeJuego} onChange={(e) => setRitmoDeJuego(e.target.value as any)} className="field">
+                <select
+                  value={ritmoDeJuego}
+                  onChange={(e) => setRitmoDeJuego(e.target.value as RivalScoutingCard['ritmoDeJuego'])}
+                  className="field"
+                >
                   <option value="Rápido y alocado">Rápido y alocado</option>
                   <option value="Pausado y físico">Pausado y físico</option>
                   <option value="Perimetral / Triplero">Perimetral / Triplero</option>
@@ -276,7 +296,7 @@ export const ScoutingView: React.FC = () => {
                 </div>
                 <div>
                   <label className="field-label">Etiqueta</label>
-                  <select value={keyBadge} onChange={(e) => setKeyBadge(e.target.value as any)} className="field">
+                  <select value={keyBadge} onChange={(e) => setKeyBadge(e.target.value as OpponentBadge)} className="field">
                     <option value="Tirador Letal">Tirador Letal (cubrir de cerca)</option>
                     <option value="Flotar (No tira)">Flotar (dejar tirar)</option>
                     <option value="Poste Rival">Poste Rival (box-out doble)</option>
@@ -354,7 +374,11 @@ export const ScoutingView: React.FC = () => {
 
             <div>
               <label className="field-label">Defensa sugerida</label>
-              <select value={defensaSugerida} onChange={(e) => setDefensaSugerida(e.target.value as any)} className="field">
+              <select
+                value={defensaSugerida}
+                onChange={(e) => setDefensaSugerida(e.target.value as RivalScoutingCard['defensaSugerida'])}
+                className="field"
+              >
                 <option value="2-1-2">Zona 2-1-2 Compacta (ahorro de energía)</option>
                 <option value="1-3-1">Zona 1-3-1 Agresiva (sorpresa y trampas)</option>
                 <option value="3-2">Zona 3-2 Modificada (anti-tiradores)</option>

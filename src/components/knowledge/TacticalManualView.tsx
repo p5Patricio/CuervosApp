@@ -1,10 +1,18 @@
 import React, { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useCuervosStore } from '../../store/useCuervosStore';
 import { TacticalCard } from '../../types';
 import { Plus, CheckCircle2, Star, Shield, Zap, Wind, Edit3, Trash2, X } from 'lucide-react';
 
 export const TacticalManualView: React.FC = () => {
-  const { tacticalCards, addTacticalCard, updateTacticalCard, deleteTacticalCard } = useCuervosStore();
+  const { tacticalCards, addTacticalCard, updateTacticalCard, deleteTacticalCard } = useCuervosStore(
+    useShallow((state) => ({
+      tacticalCards: state.tacticalCards,
+      addTacticalCard: state.addTacticalCard,
+      updateTacticalCard: state.updateTacticalCard,
+      deleteTacticalCard: state.deleteTacticalCard,
+    }))
+  );
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCard, setEditingCard] = useState<TacticalCard | null>(null);
 
@@ -132,7 +140,11 @@ export const TacticalManualView: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => deleteTacticalCard(card.id)}
+                  onClick={() => {
+                    if (window.confirm(`¿Deseas eliminar la tarjeta táctica "${card.titulo}"?`)) {
+                      deleteTacticalCard(card.id);
+                    }
+                  }}
                   className="icon-btn-danger"
                   aria-label="Eliminar principio"
                   title="Eliminar"
@@ -188,7 +200,7 @@ export const TacticalManualView: React.FC = () => {
                 <label className="field-label">Categoría</label>
                 <select
                   value={seccion}
-                  onChange={(e) => setSeccion(e.target.value as any)}
+                  onChange={(e) => setSeccion(e.target.value as TacticalCard['seccion'])}
                   className="field"
                 >
                   <option value="reglas_de_oro">Reglas de Oro</option>

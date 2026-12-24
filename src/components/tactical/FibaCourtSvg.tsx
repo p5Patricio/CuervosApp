@@ -5,7 +5,10 @@ interface FibaCourtSvgProps {
   isWeakSideFloatActive?: boolean;
 }
 
-export const FibaCourtSvg: React.FC<FibaCourtSvgProps> = ({ className = '', isWeakSideFloatActive = false }) => {
+export const FibaCourtSvg = React.memo(function FibaCourtSvg({
+  className = '',
+  isWeakSideFloatActive = false,
+}: FibaCourtSvgProps) {
   // FIBA half-court dimensions:
   // Full court: 28m x 15m. Half court: 14m (height) x 15m (width).
   // Baseline is at the bottom (y = 860). Half-court line is at the top (y = 60).
@@ -81,8 +84,8 @@ export const FibaCourtSvg: React.FC<FibaCourtSvgProps> = ({ className = '', isWe
       {/* Watermark Cuervos Logo in Center Circle */}
       <g transform="translate(500, 110) scale(0.35)" opacity="0.25">
         <image
-          href={`${import.meta.env.BASE_URL}logo-cuervos.png`}
-          xlinkHref={`${import.meta.env.BASE_URL}logo-cuervos.png`}
+          href={`${import.meta.env.BASE_URL}icons/icon-512.png`}
+          xlinkHref={`${import.meta.env.BASE_URL}icons/icon-512.png`}
           x="-256"
           y="-256"
           width="512"
@@ -204,4 +207,4 @@ export const FibaCourtSvg: React.FC<FibaCourtSvgProps> = ({ className = '', isWe
       </text>
     </svg>
   );
-};
+});

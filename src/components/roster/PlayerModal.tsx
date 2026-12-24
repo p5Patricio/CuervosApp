@@ -2,11 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { Player, PlayerRole } from '../../types';
 import { X, Check } from 'lucide-react';
 
+export type PlayerSaveData = Omit<Player, 'id'> | (Partial<Player> & { id: string });
+
 interface PlayerModalProps {
   player: Player | null;
   isOpen: boolean;
   onClose: () => void;
-  onSave: (playerData: Omit<Player, 'id'> | (Partial<Player> & { id: string })) => void;
+  onSave: (playerData: PlayerSaveData) => void;
 }
 
 const ROLES: PlayerRole[] = [
@@ -36,6 +38,7 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
 
   useEffect(() => {
     if (player) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sync controlled form fields when modal opens or edited player changes
       setNombre(player.nombre);
       setDorsal(player.dorsal);
       setEstatura(player.estatura);

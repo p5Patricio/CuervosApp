@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useCuervosStore } from '../../store/useCuervosStore';
 import { MatchRecord } from '../../types';
+import { getMatchTotals, getMatchResult } from '../../lib/matchResult';
 import { Plus, BatteryCharging, Shield, Calendar, Edit3, Trash2, X } from 'lucide-react';
 
 const scoreInputClass =
@@ -10,7 +12,14 @@ const getDefaultFecha = () =>
   new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export const MatchLogsView: React.FC = () => {
-  const { matchLogs, addMatchLog, updateMatchLog, deleteMatchLog } = useCuervosStore();
+  const { matchLogs, addMatchLog, updateMatchLog, deleteMatchLog } = useCuervosStore(
+    useShallow((state) => ({
+      matchLogs: state.matchLogs,
+      addMatchLog: state.addMatchLog,
+      updateMatchLog: state.updateMatchLog,
+      deleteMatchLog: state.deleteMatchLog,
+    }))
+  );
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -29,9 +38,13 @@ export const MatchLogsView: React.FC = () => {
   const [nivelEnergiaQ4, setNivelEnergiaQ4] = useState<MatchRecord['nivelEnergiaQ4']>('Óptima (Pudimos presionar)');
   const [notasTacticas, setNotasTacticas] = useState('');
 
-  const totalCuervos = q1C + q2C + q3C + q4C;
-  const totalRival = q1R + q2R + q3R + q4R;
-  const resultado: 'Victoria' | 'Derrota' = totalCuervos >= totalRival ? 'Victoria' : 'Derrota';
+  const { cuervos: totalCuervos, rival: totalRival } = getMatchTotals({
+    q1: { cuervos: q1C, rival: q1R },
+    q2: { cuervos: q2C, rival: q2R },
+    q3: { cuervos: q3C, rival: q3R },
+    q4: { cuervos: q4C, rival: q4R },
+  });
+  const resultado: MatchRecord['resultado'] = getMatchResult(totalCuervos, totalRival);
 
   const resetForm = () => {
     setEditingId(null);
@@ -130,9 +143,10 @@ export const MatchLogsView: React.FC = () => {
       {/* Match cards */}
       <div className="space-y-3">
         {matchLogs.map((m) => {
-          const totC = m.q1.cuervos + m.q2.cuervos + m.q3.cuervos + m.q4.cuervos;
-          const totR = m.q1.rival + m.q2.rival + m.q3.rival + m.q4.rival;
-          const isWin = m.resultado === 'Victoria';
+          const { cuervos: totC, rival: totR } = getMatchTotals(m);
+          const displayResult = getMatchResult(totC, totR);
+          const isWin = displayResult === 'Victoria';
+          const isLoss = displayResult === 'Derrota';
           const quarters = [m.q1, m.q2, m.q3, m.q4];
 
           return (
@@ -146,7 +160,7 @@ export const MatchLogsView: React.FC = () => {
                     }`}
                   >
                     <span className={`w-1.5 h-1.5 rounded-full ${isWin ? 'bg-cuervos-orange' : 'bg-slate-500'}`} />
-                    {m.resultado}
+                    {displayResult}
                   </span>
                   <span className="text-xs text-slate-400 flex items-center gap-1 min-w-0">
                     <Calendar className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
@@ -166,7 +180,15 @@ export const MatchLogsView: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => deleteMatchLog(m.id)}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `¿Deseas eliminar el partido contra "${m.equipoRival}" (${m.fecha})?`
+                        )
+                      ) {
+                        deleteMatchLog(m.id);
+                      }
+                    }}
                     className="icon-btn-danger"
                     aria-label="Eliminar registro"
                     title="Eliminar registro"
@@ -193,7 +215,7 @@ export const MatchLogsView: React.FC = () => {
                   <span className="eyebrow block truncate">{m.equipoRival}</span>
                   <span
                     className={`font-display font-bold tabular-nums text-4xl leading-none ${
-                      isWin ? 'text-slate-400' : 'text-cuervos-chalk'
+                      isLoss ? 'text-cuervos-chalk' : isWin ? 'text-slate-400' : 'text-slate-300'
                     }`}
                   >
                     {totR}
@@ -311,6 +333,14 @@ export const MatchLogsView: React.FC = () => {
                 Total{' '}
                 <span className="font-display font-bold tabular-nums text-sm text-cuervos-chalk">
                   {totalCuervos}-{totalRival}
+                </span>{' '}
+                ·{' '}
+                <span
+                  className={
+                    resultado === 'Victoria' ? 'text-orange-200 font-semibold' : 'text-slate-300 font-semibold'
+                  }
+                >
+                  {resultado}
                 </span>
               </p>
             </fieldset>
@@ -321,7 +351,7 @@ export const MatchLogsView: React.FC = () => {
                 <label className="field-label">Defensa más efectiva</label>
                 <select
                   value={defensaMasEfectiva}
-                  onChange={(e) => setDefensaMasEfectiva(e.target.value as any)}
+                  onChange={(e) => setDefensaMasEfectiva(e.target.value as MatchRecord['defensaMasEfectiva'])}
                   className="field"
                 >
                   <option value="Zona 2-1-2 Compacta">Zona 2-1-2 Compacta</option>
@@ -335,7 +365,7 @@ export const MatchLogsView: React.FC = () => {
                 <label className="field-label">Energía en Q4</label>
                 <select
                   value={nivelEnergiaQ4}
-                  onChange={(e) => setNivelEnergiaQ4(e.target.value as any)}
+                  onChange={(e) => setNivelEnergiaQ4(e.target.value as MatchRecord['nivelEnergiaQ4'])}
                   className="field"
                 >
                   <option value="Óptima (Pudimos presionar)">Óptima (Pudimos presionar)</option>

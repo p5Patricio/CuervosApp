@@ -104,6 +104,30 @@ npm run preview
 
 ---
 
+## ✅ Verificaciones de Calidad
+
+```bash
+# Ejecutar ESLint sin advertencias
+npm run lint
+
+# Verificar tipos de TypeScript (app, configuración y pruebas)
+npm run typecheck
+
+# Ejecutar pruebas unitarias y de comportamiento (Vitest)
+npm run test:unit
+
+# Ejecutar suites de auditoría heredadas (Node)
+npm run test:legacy
+
+# Ejecutar todas las pruebas (unitarias + heredadas)
+npm test
+
+# Ejecutar el chequeo completo (lint, typecheck, test y build)
+npm run check
+```
+
+---
+
 ## 🦅 Identidad y Paleta de Colores
 
 | Color | Hex | Función Táctica |

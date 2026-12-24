@@ -13,7 +13,7 @@ interface BoardTokenItemProps {
   isFloating?: boolean;
 }
 
-export const BoardTokenItem: React.FC<BoardTokenItemProps> = ({
+export const BoardTokenItem = React.memo(function BoardTokenItem({
   token,
   isDragging,
   isDrawingMode,
@@ -22,7 +22,7 @@ export const BoardTokenItem: React.FC<BoardTokenItemProps> = ({
   onDoubleTapOpponent,
   onTapToken,
   isFloating = false,
-}) => {
+}: BoardTokenItemProps) {
   const lastTapRef = useRef<number>(0);
   const [isPressing, setIsPressing] = useState(false);
   const downPosRef = useRef<{ x: number; y: number } | null>(null);
@@ -268,4 +268,4 @@ export const BoardTokenItem: React.FC<BoardTokenItemProps> = ({
       {renderOpponentBadge(token.badge)}
     </div>
   );
-};
+});

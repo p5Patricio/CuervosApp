@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useCuervosStore } from '../../store/useCuervosStore';
 import { PlayerCard } from './PlayerCard';
 import { PlanBAdvisor } from './PlanBAdvisor';
-import { PlayerModal } from './PlayerModal';
+import { PlayerModal, type PlayerSaveData } from './PlayerModal';
 import { Player } from '../../types';
 import { UserPlus, AlertTriangle, UserCheck } from 'lucide-react';
 
@@ -28,7 +29,23 @@ export const RosterManager: React.FC = () => {
     getSmartPlanB,
     applyPlanBToBoard,
     setActiveTab,
-  } = useCuervosStore();
+  } = useCuervosStore(
+    useShallow((state) => ({
+      players: state.players,
+      toggleAttendance: state.toggleAttendance,
+      incrementFouls: state.incrementFouls,
+      decrementFouls: state.decrementFouls,
+      setFatigue: state.setFatigue,
+      addPlayer: state.addPlayer,
+      updatePlayer: state.updatePlayer,
+      deletePlayer: state.deletePlayer,
+      getSmartPlanB: state.getSmartPlanB,
+      applyPlanBToBoard: state.applyPlanBToBoard,
+      setActiveTab: state.setActiveTab,
+    }))
+  );
+  // Subscribe to tokens so Plan B recommendations recompute when on-court tokens change.
+  useCuervosStore((state) => state.tokens);
 
   const [filter, setFilter] = useState<RosterFilter>('todos');
   const [modalOpen, setModalOpen] = useState(false);
@@ -46,8 +63,8 @@ export const RosterManager: React.FC = () => {
     setModalOpen(true);
   };
 
-  const handleSavePlayer = (data: any) => {
-    if (data.id) {
+  const handleSavePlayer = (data: PlayerSaveData) => {
+    if ('id' in data) {
       updatePlayer(data.id, data);
     } else {
       addPlayer(data);

@@ -1,4 +1,6 @@
-import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useRef, useState, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { resolveCourtTokens } from '../../domain/courtTokens';
 import { useCuervosStore } from '../../store/useCuervosStore';
 import { FibaCourtSvg } from './FibaCourtSvg';
 import { BoardTokenItem } from './BoardTokenItem';
@@ -7,6 +9,8 @@ import { DefensiveFormationsBar } from './DefensiveFormationsBar';
 import { PlaySimulationBar } from './PlaySimulationBar';
 import { OpponentBadgeModal } from './OpponentBadgeModal';
 import { QuickTokenHud } from './QuickTokenHud';
+import { usePlaySimulation } from './usePlaySimulation';
+import { useTokenDrag } from './useTokenDrag';
 import { BoardToken } from '../../types';
 import {
   Move,
@@ -60,51 +64,55 @@ export const TacticalBoard: React.FC = () => {
     decrementFouls,
     setFatigue,
     substitutePlayerOnBoard,
-  } = useCuervosStore();
+  } = useCuervosStore(
+    useShallow((state) => ({
+      tokens: state.tokens,
+      drawingMode: state.drawingMode,
+      drawings: state.drawings,
+      drawColor: state.drawColor,
+      drawWidth: state.drawWidth,
+      activeFormationId: state.activeFormationId,
+      currentStepIndex: state.currentStepIndex,
+      formations: state.formations,
+      isWeakSideFloatActive: state.isWeakSideFloatActive,
+      sequences: state.sequences,
+      activeSequenceId: state.activeSequenceId,
+      activeSequenceFrameIndex: state.activeSequenceFrameIndex,
+      isPlayingSequence: state.isPlayingSequence,
+      simulationSpeed: state.simulationSpeed,
+      isFullScreen: state.isFullScreen,
+      updateTokenPosition: state.updateTokenPosition,
+      updateOpponentBadge: state.updateOpponentBadge,
+      setDrawingMode: state.setDrawingMode,
+      setDrawColor: state.setDrawColor,
+      addDrawingPath: state.addDrawingPath,
+      clearDrawings: state.clearDrawings,
+      undoLastDrawing: state.undoLastDrawing,
+      resetTokensToDefault: state.resetTokensToDefault,
+      loadFormation: state.loadFormation,
+      setFormationStep: state.setFormationStep,
+      createSequence: state.createSequence,
+      addCurrentFrameToSequence: state.addCurrentFrameToSequence,
+      loadSequenceFrame: state.loadSequenceFrame,
+      deleteSequence: state.deleteSequence,
+      setIsPlayingSequence: state.setIsPlayingSequence,
+      setSimulationSpeed: state.setSimulationSpeed,
+      toggleFullScreen: state.toggleFullScreen,
+      players: state.players,
+      incrementFouls: state.incrementFouls,
+      decrementFouls: state.decrementFouls,
+      setFatigue: state.setFatigue,
+      substitutePlayerOnBoard: state.substitutePlayerOnBoard,
+    }))
+  );
 
-  const boardContainerRef = useRef<HTMLDivElement | null>(null);
-  const boardRectRef = useRef<DOMRect | null>(null);
-  const dragOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const activePointerIdRef = useRef<number | null>(null);
-  const rafIdRef = useRef<number | null>(null);
-  const pendingCoordsRef = useRef<{ id: string; x: number; y: number } | null>(null);
-  const simRafIdRef = useRef<number | null>(null);
+  const displayedTokensRef = useRef<BoardToken[]>([]);
   const toastTimeoutRef = useRef<number | null>(null);
 
-  const [draggingTokenId, setDraggingTokenId] = useState<string | null>(null);
-  const [simTokens, setSimTokens] = useState<BoardToken[] | null>(null);
   const [badgeModalTokenId, setBadgeModalTokenId] = useState<string | null>(null);
   const [selectedHudTokenId, setSelectedHudTokenId] = useState<string | null>(null);
   const [activeBottomPanel, setActiveBottomPanel] = useState<'simulacion' | 'defensas' | 'none'>('simulacion');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  const rawDisplayedTokens = isPlayingSequence && simTokens ? simTokens : tokens;
-
-  const displayedTokens = useMemo(() => {
-    const playersById = new Map(players.map((p) => [p.id, p]));
-    return rawDisplayedTokens.map((token) => {
-      if (token.type !== 'cuervos' || !token.playerId) return token;
-      const player = playersById.get(token.playerId);
-      if (!player) return token;
-      return {
-        ...token,
-        number: player.dorsal,
-        label: player.nombre.trim().split(' ')[0].slice(0, 4).toUpperCase(),
-        fouls: player.faltasEnVivo,
-      };
-    });
-  }, [rawDisplayedTokens, players]);
-
-  const selectedHudToken = useMemo(
-    () =>
-      selectedHudTokenId
-        ? displayedTokens.find((t) => t.id === selectedHudTokenId) || null
-        : null,
-    [selectedHudTokenId, displayedTokens]
-  );
-  const badgeModalToken = badgeModalTokenId
-    ? displayedTokens.find((t) => t.id === badgeModalTokenId) || null
-    : null;
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -117,142 +125,19 @@ export const TacticalBoard: React.FC = () => {
     }, 3500);
   }, []);
 
-  // Dragging logic via high-performance Pointer Events Pipeline
-  const handleDragStart = (id: string, clientX: number, clientY: number, pointerId: number) => {
-    if (drawingMode === 'draw') return;
-    // Multi-touch isolation: lock against secondary touch hijacking during active drag
-    if (activePointerIdRef.current !== null && activePointerIdRef.current !== pointerId) return;
-
-    setDraggingTokenId(id);
-    activePointerIdRef.current = pointerId;
-
-    if (boardContainerRef.current) {
-      const rect = boardContainerRef.current.getBoundingClientRect();
-      boardRectRef.current = rect;
-
-      const token = tokens.find((t) => t.id === id);
-      if (token) {
-        // Calculate exact token center in pixels on screen
-        const tokenCenterPxX = rect.left + (token.x / 100) * rect.width;
-        const tokenCenterPxY = rect.top + (token.y / 100) * rect.height;
-        // Grab offset between user contact point and token center (prevents center-snapping)
-        dragOffsetRef.current = {
-          x: clientX - tokenCenterPxX,
-          y: clientY - tokenCenterPxY,
-        };
-      } else {
-        dragOffsetRef.current = { x: 0, y: 0 };
-      }
-    }
-  };
-
-  const handlePointerMove = useCallback(
-    (e: PointerEvent) => {
-      if (!draggingTokenId || drawingMode === 'draw') return;
-      // Filter by pointerId to prevent multi-finger coordinate hijacking
-      if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) {
-        return;
-      }
-      e.preventDefault();
-
-      let rect = boardRectRef.current;
-      if (!rect && boardContainerRef.current) {
-        rect = boardContainerRef.current.getBoundingClientRect();
-        boardRectRef.current = rect;
-      }
-      if (!rect) return;
-
-      // Adjust for grab offset so token never teleports to touch coordinate
-      const targetCenterX = e.clientX - dragOffsetRef.current.x;
-      const targetCenterY = e.clientY - dragOffsetRef.current.y;
-
-      const normX = ((targetCenterX - rect.left) / rect.width) * 100;
-      const normY = ((targetCenterY - rect.top) / rect.height) * 100;
-
-      // Boundary clamping inside court borders [5, 95] and [6, 93]
-      const clampedX = Math.max(5, Math.min(95, normX));
-      const clampedY = Math.max(6, Math.min(93, normY));
-
-      pendingCoordsRef.current = { id: draggingTokenId, x: clampedX, y: clampedY };
-
-      // Throttle updates using requestAnimationFrame (60/120fps display refresh coalescing)
-      if (rafIdRef.current === null) {
-        rafIdRef.current = requestAnimationFrame(() => {
-          if (pendingCoordsRef.current) {
-            updateTokenPosition(
-              pendingCoordsRef.current.id,
-              pendingCoordsRef.current.x,
-              pendingCoordsRef.current.y
-            );
-            pendingCoordsRef.current = null;
-          }
-          rafIdRef.current = null;
-        });
-      }
-    },
-    [draggingTokenId, drawingMode, updateTokenPosition]
-  );
-
-  const handlePointerUp = useCallback(
-    (e?: PointerEvent) => {
-      // Multi-touch isolation: ignore pointerup from secondary finger touching elsewhere
-      if (e && activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) {
-        return;
-      }
-
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-        rafIdRef.current = null;
-      }
-      if (pendingCoordsRef.current) {
-        updateTokenPosition(
-          pendingCoordsRef.current.id,
-          pendingCoordsRef.current.x,
-          pendingCoordsRef.current.y
-        );
-        pendingCoordsRef.current = null;
-      }
-      setDraggingTokenId(null);
-      activePointerIdRef.current = null;
-      boardRectRef.current = null;
-    },
-    [updateTokenPosition]
-  );
-
-  useEffect(() => {
-    if (draggingTokenId) {
-      const handleResizeOrScroll = () => {
-        if (boardContainerRef.current) {
-          boardRectRef.current = boardContainerRef.current.getBoundingClientRect();
-        }
-      };
-
-      window.addEventListener('pointermove', handlePointerMove, { passive: false });
-      window.addEventListener('pointerup', handlePointerUp);
-      window.addEventListener('pointercancel', handlePointerUp);
-      window.addEventListener('resize', handleResizeOrScroll);
-      window.addEventListener('scroll', handleResizeOrScroll, { passive: true });
-
-      return () => {
-        window.removeEventListener('pointermove', handlePointerMove);
-        window.removeEventListener('pointerup', handlePointerUp);
-        window.removeEventListener('pointercancel', handlePointerUp);
-        window.removeEventListener('resize', handleResizeOrScroll);
-        window.removeEventListener('scroll', handleResizeOrScroll);
-      };
-    }
-  }, [draggingTokenId, handlePointerMove, handlePointerUp]);
+  const {
+    boardContainerRef,
+    draggingTokenId,
+    dragPos,
+    handleDragStart,
+  } = useTokenDrag({
+    drawingMode,
+    updateTokenPosition,
+    displayedTokensRef,
+  });
 
   useEffect(() => {
     return () => {
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-        rafIdRef.current = null;
-      }
-      if (simRafIdRef.current !== null) {
-        cancelAnimationFrame(simRafIdRef.current);
-        simRafIdRef.current = null;
-      }
       if (toastTimeoutRef.current !== null) {
         window.clearTimeout(toastTimeoutRef.current);
         toastTimeoutRef.current = null;
@@ -272,159 +157,70 @@ export const TacticalBoard: React.FC = () => {
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, []);
 
-  const handleTogglePlay = useCallback(
-    (nextPlaying: boolean) => {
-      if (nextPlaying) {
-        const currentSequence =
-          sequences.find((s) => s.id === activeSequenceId) || sequences[0];
-        if (!currentSequence || currentSequence.frames.length <= 1) {
-          showToast('Mueve las fichas y pulsa "+ Paso" para grabar el movimiento');
-          setIsPlayingSequence(false);
-          return;
-        }
-      }
-      setIsPlayingSequence(nextPlaying);
-    },
-    [sequences, activeSequenceId, showToast, setIsPlayingSequence]
-  );
-
-  const handleAddStep = useCallback(
-    (stepName?: string) => {
-      const currentSeq = sequences.find((s) => s.id === activeSequenceId) || sequences[0];
-      if (!currentSeq) return;
-      const nextIndex = currentSeq.frames.length;
-      const label = stepName || `Paso ${nextIndex + 1}`;
-      setIsPlayingSequence(false);
-      addCurrentFrameToSequence(currentSeq.id, label);
-      loadSequenceFrame(currentSeq.id, nextIndex);
-    },
-    [sequences, activeSequenceId, setIsPlayingSequence, addCurrentFrameToSequence, loadSequenceFrame]
-  );
-
-  const handleUpdateStep = useCallback(() => {
-    const currentSeq = sequences.find((s) => s.id === activeSequenceId) || sequences[0];
-    if (!currentSeq) return;
-    setIsPlayingSequence(false);
-    const updateCurrentSequenceFrame = (
-      useCuervosStore.getState() as {
-        updateCurrentSequenceFrame?: (sequenceId: string, frameIndex: number) => void;
-      }
-    ).updateCurrentSequenceFrame;
-    updateCurrentSequenceFrame?.(currentSeq.id, activeSequenceFrameIndex);
-    showToast('Posiciones guardadas en el paso actual');
-  }, [sequences, activeSequenceId, activeSequenceFrameIndex, setIsPlayingSequence, showToast]);
-
-  const handleDeleteStep = useCallback(() => {
-    const currentSeq = sequences.find((s) => s.id === activeSequenceId) || sequences[0];
-    if (!currentSeq || currentSeq.frames.length <= 1) return;
-    setIsPlayingSequence(false);
-    const deleteSequenceFrame = (
-      useCuervosStore.getState() as {
-        deleteSequenceFrame?: (sequenceId: string, frameIndex: number) => void;
-      }
-    ).deleteSequenceFrame;
-    deleteSequenceFrame?.(currentSeq.id, activeSequenceFrameIndex);
-    showToast('Paso eliminado de la jugada');
-  }, [sequences, activeSequenceId, activeSequenceFrameIndex, setIsPlayingSequence, showToast]);
-
-  // Keyboard shortcut: Space toggles play/pause simulation
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && (e.target as HTMLElement)?.tagName !== 'INPUT') {
-        e.preventDefault();
-        handleTogglePlay(!isPlayingSequence);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isPlayingSequence, handleTogglePlay]);
-
-  // High-Precision 60fps Play Simulation Engine (requestAnimationFrame Interpolation)
-  useEffect(() => {
-    if (!isPlayingSequence) {
-      if (simRafIdRef.current !== null) {
-        cancelAnimationFrame(simRafIdRef.current);
-        simRafIdRef.current = null;
-      }
-      setSimTokens(null);
-      return;
-    }
-
-    const currentSequence =
-      sequences.find((s) => s.id === activeSequenceId) || sequences[0];
-    if (!currentSequence || currentSequence.frames.length <= 1) {
-      showToast('Mueve las fichas y pulsa "+ Paso" para grabar el movimiento');
-      setSimTokens(null);
-      setIsPlayingSequence(false);
-      return;
-    }
-
-    let currentFrameIdx =
-      activeSequenceFrameIndex < currentSequence.frames.length
-        ? activeSequenceFrameIndex
-        : 0;
-    let nextFrameIdx = (currentFrameIdx + 1) % currentSequence.frames.length;
-    let startTokens = currentSequence.frames[currentFrameIdx].tokens;
-    let endTokens = currentSequence.frames[nextFrameIdx].tokens;
-    let baseDuration = currentSequence.frames[currentFrameIdx].duracionMs || 1800;
-    let duration = baseDuration / simulationSpeed;
-    let stepStartTime = performance.now();
-
-    const animateLoop = (now: number) => {
-      const elapsed = now - stepStartTime;
-      const t = Math.min(1, elapsed / duration);
-
-      // Smooth cubic ease-in-out curve
-      const ease =
-        t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-
-      // Calculate interpolated positions for all 11 tokens without writing to store/localStorage
-      const nextTokens = startTokens.map((start) => {
-        const target = endTokens.find((item) => item.id === start.id);
-        if (!target) return start;
-        return {
-          ...start,
-          x: start.x + (target.x - start.x) * ease,
-          y: start.y + (target.y - start.y) * ease,
-        };
-      });
-
-      if (t >= 1) {
-        // Step finished! Clear transient frames and commit step to store
-        setSimTokens(null);
-        currentFrameIdx = nextFrameIdx;
-        loadSequenceFrame(currentSequence.id, currentFrameIdx);
-        nextFrameIdx = (currentFrameIdx + 1) % currentSequence.frames.length;
-        startTokens = currentSequence.frames[currentFrameIdx].tokens;
-        endTokens = currentSequence.frames[nextFrameIdx].tokens;
-        baseDuration = currentSequence.frames[currentFrameIdx].duracionMs || 1800;
-        duration = baseDuration / simulationSpeed;
-        stepStartTime = performance.now();
-      } else {
-        setSimTokens(nextTokens);
-      }
-
-      simRafIdRef.current = requestAnimationFrame(animateLoop);
-    };
-
-    simRafIdRef.current = requestAnimationFrame(animateLoop);
-
-    return () => {
-      if (simRafIdRef.current !== null) {
-        cancelAnimationFrame(simRafIdRef.current);
-        simRafIdRef.current = null;
-      }
-      setSimTokens(null);
-    };
-  }, [
-    isPlayingSequence,
-    activeSequenceId,
-    simulationSpeed,
+  const {
+    simTokens,
+    handleTogglePlay,
+    handleAddStep,
+    handleUpdateStep,
+    handleDeleteStep,
+    handleSelectSequence,
+    handleSelectFrame,
+    handleResetSimulation,
+    handleDeleteSequence,
+  } = usePlaySimulation({
     sequences,
+    activeSequenceId,
+    activeSequenceFrameIndex,
+    isPlayingSequence,
+    simulationSpeed,
+    addCurrentFrameToSequence,
     loadSequenceFrame,
+    deleteSequence,
     setIsPlayingSequence,
     showToast,
-  ]);
+  });
+
+  const resolvedTokens = useMemo(
+    () => resolveCourtTokens(tokens, players),
+    [tokens, players]
+  );
+
+  const resolvedSimTokens = useMemo(
+    () => (isPlayingSequence && simTokens ? resolveCourtTokens(simTokens, players) : null),
+    [isPlayingSequence, simTokens, players]
+  );
+
+  const displayedTokens = useMemo(() => {
+    if (resolvedSimTokens) return resolvedSimTokens;
+    if (!dragPos) return resolvedTokens;
+    return resolvedTokens.map((token) =>
+      token.id === dragPos.id ? { ...token, x: dragPos.x, y: dragPos.y } : token
+    );
+  }, [resolvedSimTokens, resolvedTokens, dragPos]);
+
+  useLayoutEffect(() => {
+    displayedTokensRef.current = displayedTokens;
+  }, [displayedTokens]);
+
+  const selectedHudToken = useMemo(
+    () =>
+      selectedHudTokenId
+        ? displayedTokens.find((t) => t.id === selectedHudTokenId) || null
+        : null,
+    [selectedHudTokenId, displayedTokens]
+  );
+  const badgeModalToken = badgeModalTokenId
+    ? displayedTokens.find((t) => t.id === badgeModalTokenId) || null
+    : null;
+
+  const handleTapToken = useCallback((id: string) => {
+    setSelectedHudTokenId(id);
+  }, []);
+
+  const handleDoubleTapOpponent = useCallback((oppId: string) => {
+    setSelectedHudTokenId(null);
+    setBadgeModalTokenId(oppId);
+  }, []);
 
   // Request native fullscreen API when toggle is triggered
   const handleToggleFullscreen = () => {
@@ -613,13 +409,8 @@ export const TacticalBoard: React.FC = () => {
               isDrawingMode={drawingMode === 'draw'}
               isSimulating={isPlayingSequence}
               onDragStart={handleDragStart}
-              onTapToken={(id) => {
-                setSelectedHudTokenId(id);
-              }}
-              onDoubleTapOpponent={(oppId) => {
-                setSelectedHudTokenId(null);
-                setBadgeModalTokenId(oppId);
-              }}
+              onTapToken={handleTapToken}
+              onDoubleTapOpponent={handleDoubleTapOpponent}
               isFloating={isWeakSideFloating(token)}
             />
           ))}
@@ -660,35 +451,16 @@ export const TacticalBoard: React.FC = () => {
               activeSequenceFrameIndex={activeSequenceFrameIndex}
               isPlaying={isPlayingSequence}
               simulationSpeed={simulationSpeed}
-              onSelectSequence={(id) => {
-                setIsPlayingSequence(false);
-                loadSequenceFrame(id, 0);
-              }}
-              onSelectFrame={(sequenceId, frameIndex) => {
-                setIsPlayingSequence(false);
-                loadSequenceFrame(sequenceId, frameIndex);
-              }}
+              onSelectSequence={handleSelectSequence}
+              onSelectFrame={handleSelectFrame}
               onTogglePlay={handleTogglePlay}
-              onReset={() => {
-                setIsPlayingSequence(false);
-                const currentSeq = sequences.find((s) => s.id === activeSequenceId) || sequences[0];
-                if (currentSeq) {
-                  loadSequenceFrame(currentSeq.id, 0);
-                }
-              }}
+              onReset={handleResetSimulation}
               onSetSpeed={setSimulationSpeed}
               onCreateSequence={createSequence}
               onAddStep={handleAddStep}
               onUpdateStep={handleUpdateStep}
               onDeleteStep={handleDeleteStep}
-              onDeleteSequence={(id) => {
-                setIsPlayingSequence(false);
-                deleteSequence(id);
-                const fallback = sequences.find((s) => s.id !== id);
-                if (fallback) {
-                  loadSequenceFrame(fallback.id, 0);
-                }
-              }}
+              onDeleteSequence={handleDeleteSequence}
             />
           )}
 

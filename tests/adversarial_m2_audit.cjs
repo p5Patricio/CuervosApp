@@ -7,12 +7,18 @@ console.log('--- FORENSIC AUDIT M2: INDEPENDENT EMPIRICAL VERIFICATION ---');
 const projectRoot = path.resolve(__dirname, '..');
 const tacticalBoardPath = path.join(projectRoot, 'src', 'components', 'tactical', 'TacticalBoard.tsx');
 const boardTokenItemPath = path.join(projectRoot, 'src', 'components', 'tactical', 'BoardTokenItem.tsx');
+const useTokenDragPath = path.join(projectRoot, 'src', 'components', 'tactical', 'useTokenDrag.ts');
+const usePlaySimulationPath = path.join(projectRoot, 'src', 'components', 'tactical', 'usePlaySimulation.ts');
 const storePath = path.join(projectRoot, 'src', 'store', 'useCuervosStore.ts');
+const boardSlicePath = path.join(projectRoot, 'src', 'store', 'slices', 'boardSlice.ts');
 const seedDataPath = path.join(projectRoot, 'src', 'data', 'seedData.ts');
 
 const tacticalBoardCode = fs.readFileSync(tacticalBoardPath, 'utf8');
 const boardTokenItemCode = fs.readFileSync(boardTokenItemPath, 'utf8');
+const useTokenDragCode = fs.readFileSync(useTokenDragPath, 'utf8');
+const usePlaySimulationCode = fs.readFileSync(usePlaySimulationPath, 'utf8');
 const storeCode = fs.readFileSync(storePath, 'utf8');
+const boardSliceCode = fs.readFileSync(boardSlicePath, 'utf8');
 const seedDataCode = fs.readFileSync(seedDataPath, 'utf8');
 
 // CHECK 1: Facade / Mock check
@@ -29,22 +35,26 @@ const prohibitedPhrases = [
 for (const phrase of prohibitedPhrases) {
   const checkTb = tacticalBoardCode.toLowerCase().includes(phrase);
   const checkBti = boardTokenItemCode.toLowerCase().includes(phrase);
+  const checkUtd = useTokenDragCode.toLowerCase().includes(phrase);
+  const checkUps = usePlaySimulationCode.toLowerCase().includes(phrase);
   if (checkTb) throw new Error(`Prohibited phrase "${phrase}" found in TacticalBoard.tsx`);
   if (checkBti) throw new Error(`Prohibited phrase "${phrase}" found in BoardTokenItem.tsx`);
+  if (checkUtd) throw new Error(`Prohibited phrase "${phrase}" found in useTokenDrag.ts`);
+  if (checkUps) throw new Error(`Prohibited phrase "${phrase}" found in usePlaySimulation.ts`);
 }
 console.log('  -> PASS: No dummy/mock implementations found in target components.');
 
 // CHECK 2: TacticalBoard pointer pipeline forensics
 console.log('Check 2: TacticalBoard pointer pipeline forensics...');
-assert(tacticalBoardCode.includes('boardRectRef'), 'Missing boardRectRef in TacticalBoard.tsx');
-assert(tacticalBoardCode.includes('dragOffsetRef'), 'Missing dragOffsetRef in TacticalBoard.tsx');
-assert(tacticalBoardCode.includes('activePointerIdRef'), 'Missing activePointerIdRef in TacticalBoard.tsx');
-assert(tacticalBoardCode.includes('rafIdRef'), 'Missing rafIdRef in TacticalBoard.tsx');
-assert(tacticalBoardCode.includes('pendingCoordsRef'), 'Missing pendingCoordsRef in TacticalBoard.tsx');
+assert(useTokenDragCode.includes('boardRectRef'), 'Missing boardRectRef in useTokenDrag.ts');
+assert(useTokenDragCode.includes('dragOffsetRef'), 'Missing dragOffsetRef in useTokenDrag.ts');
+assert(useTokenDragCode.includes('activePointerIdRef'), 'Missing activePointerIdRef in useTokenDrag.ts');
+assert(useTokenDragCode.includes('rafIdRef'), 'Missing rafIdRef in useTokenDrag.ts');
+assert(useTokenDragCode.includes('pendingCoordsRef'), 'Missing pendingCoordsRef in useTokenDrag.ts');
 
 // Check getBoundingClientRect in handlePointerMove
-const handlePointerMoveMatch = tacticalBoardCode.match(/const handlePointerMove = useCallback\([\s\S]*?\n  \);/);
-assert(handlePointerMoveMatch, 'Could not locate handlePointerMove in TacticalBoard.tsx');
+const handlePointerMoveMatch = useTokenDragCode.match(/const handlePointerMove = useCallback\([\s\S]*?\n  \);/);
+assert(handlePointerMoveMatch, 'Could not locate handlePointerMove in useTokenDrag.ts');
 const handlePointerMoveBody = handlePointerMoveMatch[0];
 
 // Confirm getBoundingClientRect is NOT called unconditionally on every move
@@ -60,7 +70,7 @@ console.log('  -> PASS: dragOffsetRef is genuinely applied in coordinate calcula
 
 // Check RAF coalescing in handlePointerMove
 assert(handlePointerMoveBody.includes('requestAnimationFrame'), 'requestAnimationFrame missing in handlePointerMove');
-assert(tacticalBoardCode.includes('cancelAnimationFrame'), 'cancelAnimationFrame missing in TacticalBoard.tsx');
+assert(useTokenDragCode.includes('cancelAnimationFrame'), 'cancelAnimationFrame missing in useTokenDrag.ts');
 console.log('  -> PASS: requestAnimationFrame display refresh coalescing implemented.');
 
 // Check activePointerIdRef filtering
@@ -69,8 +79,8 @@ assert(handlePointerMoveBody.includes('activePointerIdRef.current !== null && e.
 console.log('  -> PASS: Multi-finger pointer filtering implemented.');
 
 // Check pointercancel in window listeners
-assert(tacticalBoardCode.includes("window.addEventListener('pointercancel', handlePointerUp)"),
-  'Window pointercancel event listener missing in TacticalBoard.tsx');
+assert(useTokenDragCode.includes("window.addEventListener('pointercancel', handlePointerUp)"),
+  'Window pointercancel event listener missing in useTokenDrag.ts');
 console.log('  -> PASS: Window pointercancel listener registered.');
 
 // CHECK 3: BoardTokenItem forensics
@@ -104,8 +114,8 @@ console.log('  -> PASS: Responsive token sizing classes (36px-48px, 32px-44px, 2
 
 // CHECK 4: Boundary Clamping in useCuervosStore.ts
 console.log('Check 4: Boundary Clamping in useCuervosStore.ts...');
-assert(storeCode.includes('Math.max(5, Math.min(95, x))'), 'X boundary clamping [5, 95] missing in store');
-assert(storeCode.includes('Math.max(6, Math.min(93, y))'), 'Y boundary clamping [6, 93] missing in store');
+assert(boardSliceCode.includes('Math.max(5, Math.min(95, x))'), 'X boundary clamping [5, 95] missing in store');
+assert(boardSliceCode.includes('Math.max(6, Math.min(93, y))'), 'Y boundary clamping [6, 93] missing in store');
 console.log('  -> PASS: Boundary clamping [5, 95] and [6, 93] verified in useCuervosStore.');
 
 // CHECK 5: Token overlap & separation math

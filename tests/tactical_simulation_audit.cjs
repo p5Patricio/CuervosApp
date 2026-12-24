@@ -60,10 +60,12 @@ assert(simBarContent.includes('Paso'), 'Simulation bar displays step indicator p
 // 3. Audit TacticalBoard 60fps requestAnimationFrame Engine
 const boardPath = path.join(__dirname, '..', 'src', 'components', 'tactical', 'TacticalBoard.tsx');
 const boardContent = fs.readFileSync(boardPath, 'utf8');
+const playSimulationHookPath = path.join(__dirname, '..', 'src', 'components', 'tactical', 'usePlaySimulation.ts');
+const playSimulationHookContent = fs.readFileSync(playSimulationHookPath, 'utf8');
 
-assert(boardContent.includes('simRafIdRef'), 'TacticalBoard initializes dedicated simulation RAF reference');
-assert(boardContent.includes('Math.min(1, elapsed / duration)'), 'TacticalBoard calculates continuous animation progress');
-assert(boardContent.includes('ease'), 'TacticalBoard applies smooth cubic easing interpolation');
+assert(playSimulationHookContent.includes('simRafIdRef'), 'TacticalBoard initializes dedicated simulation RAF reference');
+assert(playSimulationHookContent.includes('Math.min(1, elapsed / duration)'), 'TacticalBoard calculates continuous animation progress');
+assert(playSimulationHookContent.includes('ease'), 'TacticalBoard applies smooth cubic easing interpolation');
 assert(boardContent.includes('PlaySimulationBar'), 'TacticalBoard mounts PlaySimulationBar');
 assert(boardContent.includes('isSimulating={isPlayingSequence}'), 'TacticalBoard notifies BoardTokenItem of live simulation state');
 
@@ -102,9 +104,13 @@ assert(tailwindContent.includes('#050505') || tailwindContent.includes('cuervos-
 // 6. Audit Store Migration & Persistence
 const storePath = path.join(__dirname, '..', 'src', 'store', 'useCuervosStore.ts');
 const storeContent = fs.readFileSync(storePath, 'utf8');
+const initialSequencesPath = path.join(__dirname, '..', 'src', 'domain', 'initialSequences.ts');
+const initialSequencesContent = fs.readFileSync(initialSequencesPath, 'utf8');
+const sequencesSlicePath = path.join(__dirname, '..', 'src', 'store', 'slices', 'sequencesSlice.ts');
+const sequencesSliceContent = fs.readFileSync(sequencesSlicePath, 'utf8');
 assert(storeContent.includes('version: 2'), 'Zustand persistence configured with schema version 2');
-assert(storeContent.includes('FUNDAMENTAL_5V5_PLAYS'), 'Store loads 5 fundamental plays into initial state');
-assert(storeContent.includes('simulationSpeed'), 'Store manages simulationSpeed state');
+assert(initialSequencesContent.includes('FUNDAMENTAL_5V5_PLAYS'), 'Store loads 5 fundamental plays into initial state');
+assert(sequencesSliceContent.includes('simulationSpeed'), 'Store manages simulationSpeed state');
 
 console.log('\n=================================================================');
 console.log(`TOTAL AUDIT CHECKS: ${totalTests}`);

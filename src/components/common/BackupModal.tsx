@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useCuervosStore } from '../../store/useCuervosStore';
 import { Download, Upload, RotateCcw, X, Database, CheckCircle, AlertTriangle, UserMinus } from 'lucide-react';
 
@@ -8,7 +9,14 @@ interface BackupModalProps {
 }
 
 export const BackupModal: React.FC<BackupModalProps> = ({ isOpen, onClose }) => {
-  const { exportDatabaseJson, importDatabaseJson, resetToSeedData, clearDemoRosterAndLogs } = useCuervosStore();
+  const { exportDatabaseJson, importDatabaseJson, resetToSeedData, clearDemoRosterAndLogs } = useCuervosStore(
+    useShallow((state) => ({
+      exportDatabaseJson: state.exportDatabaseJson,
+      importDatabaseJson: state.importDatabaseJson,
+      resetToSeedData: state.resetToSeedData,
+      clearDemoRosterAndLogs: state.clearDemoRosterAndLogs,
+    }))
+  );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
@@ -38,9 +46,25 @@ export const BackupModal: React.FC<BackupModalProps> = ({ isOpen, onClose }) => 
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (
+      !window.confirm(
+        '¿Deseas importar este respaldo? Los datos actuales en este dispositivo serán reemplazados.'
+      )
+    ) {
+      e.target.value = '';
+      return;
+    }
+
     const reader = new FileReader();
+    reader.onerror = () => {
+      setStatusMessage({ text: 'Error: El archivo no tiene un formato válido de CuervosApp.', type: 'error' });
+    };
     reader.onload = (event) => {
-      const content = event.target?.result as string;
+      const content = event.target?.result;
+      if (typeof content !== 'string') {
+        setStatusMessage({ text: 'Error: El archivo no tiene un formato válido de CuervosApp.', type: 'error' });
+        return;
+      }
       const ok = importDatabaseJson(content);
       if (ok) {
         setStatusMessage({ text: 'Base de datos restaurada correctamente.', type: 'success' });
