@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useCuervosStore } from '../../store/useCuervosStore';
 import { MatchRecord } from '../../types';
 import { getMatchTotals, getMatchResult } from '../../lib/matchResult';
@@ -11,7 +12,14 @@ const getDefaultFecha = () =>
   new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export const MatchLogsView: React.FC = () => {
-  const { matchLogs, addMatchLog, updateMatchLog, deleteMatchLog } = useCuervosStore();
+  const { matchLogs, addMatchLog, updateMatchLog, deleteMatchLog } = useCuervosStore(
+    useShallow((state) => ({
+      matchLogs: state.matchLogs,
+      addMatchLog: state.addMatchLog,
+      updateMatchLog: state.updateMatchLog,
+      deleteMatchLog: state.deleteMatchLog,
+    }))
+  );
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 

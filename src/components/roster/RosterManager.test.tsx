@@ -106,4 +106,23 @@ describe('RosterManager and PlayerCard', () => {
       'Rodrigo "La Muralla"'
     );
   });
+
+  it('shows a Plan B recommendation after a starter reaches 4 fouls through the UI', async () => {
+    const user = userEvent.setup();
+    render(<RosterManager />);
+
+    expect(screen.getByText('Plan A en marcha')).toBeInTheDocument();
+
+    const drigoCard = getPlayerCard('Drigo "El Muro"');
+    const incrementBtn = within(drigoCard).getByRole('button', { name: 'Sumar falta' });
+
+    for (let i = 0; i < 4; i++) {
+      await user.click(incrementBtn);
+    }
+
+    expect(screen.queryByText('Plan A en marcha')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Emergencia: Ancla Central fuera' })).toBeInTheDocument();
+    expect(screen.getByText('Sale · 4 faltas')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Aplicar en pizarra' })).toBeInTheDocument();
+  });
 });

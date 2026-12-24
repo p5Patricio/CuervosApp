@@ -1,10 +1,18 @@
 import React, { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useCuervosStore } from '../../store/useCuervosStore';
 import { RivalScoutingCard, OpponentBadge } from '../../types';
 import { Plus, Crosshair, EyeOff, Shield, Edit3, Trash2, X, Gauge, TrendingUp, Target } from 'lucide-react';
 
 export const ScoutingView: React.FC = () => {
-  const { scoutingCards, addScoutingCard, updateScoutingCard, deleteScoutingCard } = useCuervosStore();
+  const { scoutingCards, addScoutingCard, updateScoutingCard, deleteScoutingCard } = useCuervosStore(
+    useShallow((state) => ({
+      scoutingCards: state.scoutingCards,
+      addScoutingCard: state.addScoutingCard,
+      updateScoutingCard: state.updateScoutingCard,
+      deleteScoutingCard: state.deleteScoutingCard,
+    }))
+  );
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 

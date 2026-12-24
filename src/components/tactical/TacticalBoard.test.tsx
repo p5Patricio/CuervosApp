@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { STORAGE_KEY } from '../../lib/storageKey';
 import { useCuervosStore } from '../../store/useCuervosStore';
 import { TacticalBoard } from './TacticalBoard';
 
@@ -69,38 +70,42 @@ describe('TacticalBoard dragging', () => {
       raf.step(16);
     });
 
+    expect(drigoToken).toHaveStyle({ left: '60%', top: '54%' });
+    // Store must remain unchanged until pointer release.
     let c1 = useCuervosStore.getState().tokens.find((t) => t.id === 'c-1');
-    expect(c1?.x).toBeCloseTo(60, 5);
-    expect(c1?.y).toBeCloseTo(54, 5);
+    expect(c1?.x).toBe(50);
+    expect(c1?.y).toBe(64);
 
     // Secondary pointer movement must be ignored.
     fireEvent.pointerMove(window, { clientX: 360, clientY: 360, pointerId: 2 });
     act(() => {
       raf.step(16);
     });
-    c1 = useCuervosStore.getState().tokens.find((t) => t.id === 'c-1');
-    expect(c1?.x).toBeCloseTo(60, 5);
-    expect(c1?.y).toBeCloseTo(54, 5);
+    expect(drigoToken).toHaveStyle({ left: '60%', top: '54%' });
 
     // Clamp to minimum court boundaries [5, 6].
     fireEvent.pointerMove(window, { clientX: -100, clientY: -100, pointerId: 1 });
     act(() => {
       raf.step(16);
     });
-    c1 = useCuervosStore.getState().tokens.find((t) => t.id === 'c-1');
-    expect(c1?.x).toBe(5);
-    expect(c1?.y).toBe(6);
+    expect(drigoToken).toHaveStyle({ left: '5%', top: '6%' });
 
     // Clamp to maximum court boundaries [95, 93].
     fireEvent.pointerMove(window, { clientX: 900, clientY: 900, pointerId: 1 });
     act(() => {
       raf.step(16);
     });
+    expect(drigoToken).toHaveStyle({ left: '95%', top: '93%' });
+    c1 = useCuervosStore.getState().tokens.find((t) => t.id === 'c-1');
+    expect(c1?.x).toBe(50);
+    expect(c1?.y).toBe(64);
+
+    fireEvent.pointerUp(window, { clientX: 900, clientY: 900, pointerId: 1 });
+
     c1 = useCuervosStore.getState().tokens.find((t) => t.id === 'c-1');
     expect(c1?.x).toBe(95);
     expect(c1?.y).toBe(93);
-
-    fireEvent.pointerUp(window, { clientX: 900, clientY: 900, pointerId: 1 });
+    expect(drigoToken).toHaveStyle({ left: '95%', top: '93%' });
 
     // Switch to draw mode: attempting to drag a token must not move it.
     await user.click(screen.getByRole('button', { name: 'Dibujar trazos' }));
@@ -116,6 +121,133 @@ describe('TacticalBoard dragging', () => {
     c1 = useCuervosStore.getState().tokens.find((t) => t.id === 'c-1');
     expect(c1?.x).toBe(95);
     expect(c1?.y).toBe(93);
+    expect(drigoToken).toHaveStyle({ left: '95%', top: '93%' });
+  });
+
+  it('performs 0 localStorage writes during drag moves and exactly 1 on release while following the pointer', () => {
+    mockBoardBoundingRect(400, 400);
+    const raf = createControlledRaf();
+
+    render(<TacticalBoard />);
+
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+    const storageWrites = () =>
+      setItemSpy.mock.calls.filter(([key]) => key === STORAGE_KEY).length;
+
+    const drigoToken = screen.getByTitle('DRIG — Ancla Central');
+    fireEvent.pointerDown(drigoToken, { clientX: 200, clientY: 256, pointerId: 1 });
+
+    fireEvent.pointerMove(window, { clientX: 240, clientY: 216, pointerId: 1 });
+    act(() => {
+      raf.step(16);
+    });
+    expect(drigoToken).toHaveStyle({ left: '60%', top: '54%' });
+    expect(storageWrites()).toBe(0);
+
+    fireEvent.pointerMove(window, { clientX: 280, clientY: 176, pointerId: 1 });
+    act(() => {
+      raf.step(16);
+    });
+    expect(drigoToken).toHaveStyle({ left: '70%', top: '44%' });
+    expect(storageWrites()).toBe(0);
+
+    fireEvent.pointerMove(window, { clientX: 300, clientY: 156, pointerId: 1 });
+    act(() => {
+      raf.step(16);
+    });
+    expect(drigoToken).toHaveStyle({ left: '75%', top: '39%' });
+    expect(storageWrites()).toBe(0);
+
+    fireEvent.pointerUp(window, { clientX: 300, clientY: 156, pointerId: 1 });
+    expect(storageWrites()).toBe(1);
+
+    const c1 = useCuervosStore.getState().tokens.find((t) => t.id === 'c-1');
+    expect(c1?.x).toBeCloseTo(75, 5);
+    expect(c1?.y).toBeCloseTo(39, 5);
+    expect(drigoToken).toHaveStyle({ left: '75%', top: '39%' });
+
+    // A subsequent drag starts from the token's new displayed position (75, 39) -> center px (300, 156).
+    fireEvent.pointerDown(drigoToken, { clientX: 300, clientY: 156, pointerId: 2 });
+    fireEvent.pointerMove(window, { clientX: 260, clientY: 196, pointerId: 2 });
+    act(() => {
+      raf.step(16);
+    });
+    expect(drigoToken).toHaveStyle({ left: '65%', top: '49%' });
+    expect(storageWrites()).toBe(1);
+
+    fireEvent.pointerUp(window, { clientX: 260, clientY: 196, pointerId: 2 });
+    expect(storageWrites()).toBe(2);
+    const updatedC1 = useCuervosStore.getState().tokens.find((t) => t.id === 'c-1');
+    expect(updatedC1?.x).toBeCloseTo(65, 5);
+    expect(updatedC1?.y).toBeCloseTo(49, 5);
+  });
+
+  it('writes nothing to localStorage on a tap without movement', () => {
+    mockBoardBoundingRect(400, 400);
+
+    render(<TacticalBoard />);
+
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+    const drigoToken = screen.getByTitle('DRIG — Ancla Central');
+
+    fireEvent.pointerDown(drigoToken, { clientX: 200, clientY: 256, pointerId: 1 });
+    fireEvent.pointerUp(drigoToken, { clientX: 200, clientY: 256, pointerId: 1 });
+
+    const writes = setItemSpy.mock.calls.filter(([key]) => key === STORAGE_KEY);
+    expect(writes).toHaveLength(0);
+    expect(screen.getByText('Drigo "El Muro"')).toBeInTheDocument();
+  });
+
+  it('commits the last dragged coordinates on pointercancel', () => {
+    mockBoardBoundingRect(400, 400);
+    const raf = createControlledRaf();
+
+    render(<TacticalBoard />);
+
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+    const storageWrites = () =>
+      setItemSpy.mock.calls.filter(([key]) => key === STORAGE_KEY).length;
+
+    const drigoToken = screen.getByTitle('DRIG — Ancla Central');
+    fireEvent.pointerDown(drigoToken, { clientX: 200, clientY: 256, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 260, clientY: 196, pointerId: 1 });
+    act(() => {
+      raf.step(16);
+    });
+    expect(storageWrites()).toBe(0);
+
+    fireEvent.pointerCancel(window, { pointerId: 1 });
+    expect(storageWrites()).toBe(1);
+
+    const c1 = useCuervosStore.getState().tokens.find((t) => t.id === 'c-1');
+    expect(c1?.x).toBeCloseTo(65, 5);
+    expect(c1?.y).toBeCloseTo(49, 5);
+  });
+
+  it('commits the last dragged coordinates if unmounted mid-drag', () => {
+    mockBoardBoundingRect(400, 400);
+    const raf = createControlledRaf();
+
+    const { unmount } = render(<TacticalBoard />);
+
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+    const storageWrites = () =>
+      setItemSpy.mock.calls.filter(([key]) => key === STORAGE_KEY).length;
+
+    const drigoToken = screen.getByTitle('DRIG — Ancla Central');
+    fireEvent.pointerDown(drigoToken, { clientX: 200, clientY: 256, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 280, clientY: 176, pointerId: 1 });
+    act(() => {
+      raf.step(16);
+    });
+    expect(storageWrites()).toBe(0);
+
+    unmount();
+
+    expect(storageWrites()).toBe(1);
+    const c1 = useCuervosStore.getState().tokens.find((t) => t.id === 'c-1');
+    expect(c1?.x).toBeCloseTo(70, 5);
+    expect(c1?.y).toBeCloseTo(44, 5);
   });
 });
 
@@ -179,6 +311,25 @@ describe('TacticalBoard simulation', () => {
     expect(screen.getByText('FEDE')).toBeInTheDocument();
     expect(screen.queryByText('DRIG')).not.toBeInTheDocument();
     expect(screen.getByTitle('FEDE — Ancla Central')).toHaveStyle({ left: '48%', top: '39.5%' });
+  });
+
+  it('opens the QuickTokenHud when tapping a token during playback without pausing', async () => {
+    const user = userEvent.setup();
+    const raf = createControlledRaf();
+
+    render(<TacticalBoard />);
+
+    await user.click(screen.getByRole('button', { name: 'Reproducir simulación' }));
+    act(() => {
+      raf.step(450);
+    });
+
+    const drigoToken = screen.getByTitle('DRIG — Ancla Central');
+    fireEvent.pointerDown(drigoToken, { clientX: 200, clientY: 200, pointerId: 1 });
+    fireEvent.pointerUp(drigoToken, { clientX: 200, clientY: 200, pointerId: 1 });
+
+    expect(screen.getByText('Drigo "El Muro"')).toBeInTheDocument();
+    expect(useCuervosStore.getState().isPlayingSequence).toBe(true);
   });
 });
 

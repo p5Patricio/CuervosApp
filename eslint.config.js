@@ -8,7 +8,7 @@ import tseslint from 'typescript-eslint';
 export default defineConfig([
   globalIgnores(['dist', 'node_modules', 'tests', '.agents', '.atl', '.claude']),
   {
-    files: ['src/**/*.{ts,tsx}', 'vitest.setup.ts', 'vite.config.ts', 'vitest.config.ts'],
+    files: ['src/**/*.{ts,tsx}', 'vite.config.ts', 'vitest.config.ts'],
     extends: [
       js.configs.recommended,
       tseslint.configs.recommended,

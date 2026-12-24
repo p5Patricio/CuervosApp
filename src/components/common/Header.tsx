@@ -1,10 +1,17 @@
 import React, { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useCuervosStore } from '../../store/useCuervosStore';
 import { BackupModal } from './BackupModal';
 import { LayoutDashboard, Users, BookOpen, Database } from 'lucide-react';
 
 export const Header: React.FC = () => {
-  const { activeTab, setActiveTab, isFullScreen } = useCuervosStore();
+  const { activeTab, setActiveTab, isFullScreen } = useCuervosStore(
+    useShallow((state) => ({
+      activeTab: state.activeTab,
+      setActiveTab: state.setActiveTab,
+      isFullScreen: state.isFullScreen,
+    }))
+  );
   const [backupOpen, setBackupOpen] = useState(false);
 
   // If in real full-screen mode on tactical board, hide main header to give 100% viewport to the court!
@@ -26,7 +33,7 @@ export const Header: React.FC = () => {
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-lg overflow-hidden bg-cuervos-dark ring-1 ring-white/10 shrink-0 flex items-center justify-center">
               <img
-                src={`${import.meta.env.BASE_URL}logo-cuervos.png`}
+                src={`${import.meta.env.BASE_URL}icons/icon-192.png`}
                 alt="Logo Oficial Cuervos Básquetbol"
                 className="w-full h-full object-contain p-0.5"
                 onError={(e) => {

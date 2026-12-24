@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useCuervosStore } from './store/useCuervosStore';
 import { Header } from './components/common/Header';
 import { TacticalBoard } from './components/tactical/TacticalBoard';
@@ -7,7 +8,13 @@ import { KnowledgeBase } from './components/knowledge/KnowledgeBase';
 import { LayoutDashboard, Users, BookOpen, WifiOff } from 'lucide-react';
 
 export const App: React.FC = () => {
-  const { activeTab, setActiveTab, isFullScreen } = useCuervosStore();
+  const { activeTab, setActiveTab, isFullScreen } = useCuervosStore(
+    useShallow((state) => ({
+      activeTab: state.activeTab,
+      setActiveTab: state.setActiveTab,
+      isFullScreen: state.isFullScreen,
+    }))
+  );
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
   useEffect(() => {

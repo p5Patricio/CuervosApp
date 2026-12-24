@@ -31,7 +31,7 @@ interface PlaySimulationBarProps {
   onDeleteSequence?: (id: string) => void;
 }
 
-export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
+export const PlaySimulationBar = React.memo(function PlaySimulationBar({
   sequences,
   activeSequenceId,
   activeSequenceFrameIndex,
@@ -47,7 +47,7 @@ export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
   onUpdateStep,
   onDeleteStep,
   onDeleteSequence,
-}) => {
+}: PlaySimulationBarProps) {
   const [showTacticalInfo, setShowTacticalInfo] = useState(false);
   const [showNewModal, setShowNewModal] = useState(false);
   const [newPlayName, setNewPlayName] = useState('');
@@ -468,4 +468,4 @@ export const PlaySimulationBar: React.FC<PlaySimulationBarProps> = ({
       )}
     </div>
   );
-};
+});

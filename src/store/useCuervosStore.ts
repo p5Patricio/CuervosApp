@@ -202,14 +202,27 @@ const applyPlayerToToken = (token: BoardToken, player: Player, role?: string): B
  */
 export const resolveCourtTokens = (tokens: BoardToken[], players: Player[]): BoardToken[] => {
   const playersById = new Map(players.map((p) => [p.id, p]));
+  let changed = false;
 
-  return tokens.map((token) => {
+  const resolved = tokens.map((token) => {
     if (token.type !== 'cuervos' || !token.playerId) return token;
     const player = playersById.get(token.playerId);
     if (!player) return token;
 
+    const nextLabel = formatPlayerTokenLabel(player.nombre);
+    if (
+      token.number === player.dorsal &&
+      token.label === nextLabel &&
+      token.fouls === player.faltasEnVivo
+    ) {
+      return token;
+    }
+
+    changed = true;
     return applyPlayerToToken(token, player);
   });
+
+  return changed ? resolved : tokens;
 };
 
 /**
@@ -279,7 +292,7 @@ export const useCuervosStore = create<CuervosState>()(
       toggleFullScreen: () => set((state) => ({ isFullScreen: !state.isFullScreen })),
 
       // Board
-      tokens: DEFAULT_BOARD_TOKENS,
+      tokens: resolveCourtTokens(DEFAULT_BOARD_TOKENS, INITIAL_PLAYERS),
       drawingMode: 'move',
       drawings: [],
       drawColor: '#ED4B00',
@@ -884,7 +897,7 @@ export const useCuervosStore = create<CuervosState>()(
       resetToSeedData: () => {
         set({
           players: INITIAL_PLAYERS,
-          tokens: DEFAULT_BOARD_TOKENS,
+          tokens: resolveCourtTokens(DEFAULT_BOARD_TOKENS, INITIAL_PLAYERS),
           drawings: [],
           formations: INITIAL_DEFENSES,
           activeFormationId: '2-1-2',

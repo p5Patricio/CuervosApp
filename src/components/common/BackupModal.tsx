@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useCuervosStore } from '../../store/useCuervosStore';
 import { Download, Upload, RotateCcw, X, Database, CheckCircle, AlertTriangle, UserMinus } from 'lucide-react';
 
@@ -8,7 +9,14 @@ interface BackupModalProps {
 }
 
 export const BackupModal: React.FC<BackupModalProps> = ({ isOpen, onClose }) => {
-  const { exportDatabaseJson, importDatabaseJson, resetToSeedData, clearDemoRosterAndLogs } = useCuervosStore();
+  const { exportDatabaseJson, importDatabaseJson, resetToSeedData, clearDemoRosterAndLogs } = useCuervosStore(
+    useShallow((state) => ({
+      exportDatabaseJson: state.exportDatabaseJson,
+      importDatabaseJson: state.importDatabaseJson,
+      resetToSeedData: state.resetToSeedData,
+      clearDemoRosterAndLogs: state.clearDemoRosterAndLogs,
+    }))
+  );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 

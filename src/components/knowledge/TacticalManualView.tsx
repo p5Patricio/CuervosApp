@@ -1,10 +1,18 @@
 import React, { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useCuervosStore } from '../../store/useCuervosStore';
 import { TacticalCard } from '../../types';
 import { Plus, CheckCircle2, Star, Shield, Zap, Wind, Edit3, Trash2, X } from 'lucide-react';
 
 export const TacticalManualView: React.FC = () => {
-  const { tacticalCards, addTacticalCard, updateTacticalCard, deleteTacticalCard } = useCuervosStore();
+  const { tacticalCards, addTacticalCard, updateTacticalCard, deleteTacticalCard } = useCuervosStore(
+    useShallow((state) => ({
+      tacticalCards: state.tacticalCards,
+      addTacticalCard: state.addTacticalCard,
+      updateTacticalCard: state.updateTacticalCard,
+      deleteTacticalCard: state.deleteTacticalCard,
+    }))
+  );
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCard, setEditingCard] = useState<TacticalCard | null>(null);
 
